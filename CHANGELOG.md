@@ -2,6 +2,18 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.9.0 - 2026-12-24
+
+### Cambios
+
+- Los filtros (periodo, proyecto y «Incluir pruebas») quedan en la dirección de la página: se conservan al recargar, al compartir el enlace y al cambiar de sección o abrir una sesión.
+- Cambiar un filtro no añade historial: «Atrás» cambia de pantalla, no de filtro.
+- Al cerrar la sesión o caducar, los filtros vuelven a los de por defecto y desaparecen de la dirección.
+
+### Qué tienes que hacer
+
+- Si usas el panel local, vuelve a arrancarlo con `npm start`. La copia en la nube se publica como siempre.
+
 ## 0.8.0 - 2026-12-23
 
 ### Cambios

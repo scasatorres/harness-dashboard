@@ -16,7 +16,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       { path: '/agentes', component: () => import('./views/AgentsView.vue'), meta: { section: '/agentes' } },
       { path: '/skills', component: () => import('./views/SkillsView.vue'), meta: { section: '/skills' } },
       { path: '/sesiones/:id?', component: sessions, meta: { section: '/sesiones' } },
-      { path: '/:rest(.*)*', redirect: '/' },
+      { path: '/:rest(.*)*', redirect: ({ query }) => ({ path: '/', query }) },
     ],
     scrollBehavior: (to, from) => (to.path === from.path ? false : { top: 0 }),
   })

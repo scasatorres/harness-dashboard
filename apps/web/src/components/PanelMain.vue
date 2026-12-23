@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { MetaResponse } from '@harness-dashboard/shared'
-import { provide, ref, useTemplateRef } from 'vue'
+import { provide, ref, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { filters } from '../composables/filters'
 import { META } from '../composables/meta'
 import { isCloud, signOut } from '../composables/session'
 import { useResource } from '../composables/useResource'
@@ -11,6 +13,16 @@ import UserMenu from './UserMenu.vue'
 const meta = useResource<MetaResponse>('/api/meta')
 provide(META, meta)
 const metaData = meta.data
+
+// A project from the address that does not exist is dropped. Only on the first answer, once the address is read.
+const route = useRoute()
+watch(
+  () => (route.matched.length ? metaData.value?.projects : undefined),
+  (projects) => {
+    if (projects && filters.project && !projects.includes(filters.project)) filters.project = null
+  },
+  { once: true },
+)
 
 const menu = useTemplateRef('menu')
 const leaving = ref(false)

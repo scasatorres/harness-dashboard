@@ -5,9 +5,11 @@ import AccessScreen from './components/AccessScreen.vue'
 import AppIcon from './components/AppIcon.vue'
 import PanelMain from './components/PanelMain.vue'
 import UserMenu from './components/UserMenu.vue'
+import { useFiltersInUrl, withCurrentFilters } from './composables/filters'
 import { checkSession, session } from './composables/session'
 import { SECTIONS } from './router'
 
+useFiltersInUrl()
 const route = useRoute()
 const main = ref<HTMLElement>()
 
@@ -42,9 +44,9 @@ watch(
   <a class="skip" href="#main" @click.prevent="main?.focus()">Saltar al contenido</a>
   <header class="top">
     <div class="wrap">
-      <RouterLink class="brand" to="/">harness-dashboard</RouterLink>
+      <RouterLink class="brand" :to="withCurrentFilters('/')">harness-dashboard</RouterLink>
       <nav v-if="signedIn || session.status === 'unreachable'" aria-label="Secciones">
-        <RouterLink v-for="item in SECTIONS" :key="item.path" v-slot="{ href, navigate }" :to="item.path" custom>
+        <RouterLink v-for="item in SECTIONS" :key="item.path" v-slot="{ href, navigate }" :to="withCurrentFilters(item.path)" custom>
           <a :href="href" :aria-current="route.meta.section === item.path ? 'page' : undefined" @click="navigate">
             <AppIcon :name="item.name" />
             <span>{{ item.title }}</span>

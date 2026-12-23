@@ -17,8 +17,8 @@ export const session = reactive({
 
 export const isCloud = computed(() => session.clientId !== '')
 
-/** The screens are removed with their data; the chosen project is data too. */
-function signedOut(reason: typeof session.reason): void {
+/** The screens are removed with their data; the chosen project is data too, also in the address. */
+function signedOut(reason: NonNullable<typeof session.reason>): void {
   Object.assign(filters, DEFAULT_FILTERS)
   session.reason = reason
   session.status = 'signed-out'
@@ -32,8 +32,8 @@ export async function checkSession(): Promise<void> {
     if (answer.mode === 'local') session.status = 'local'
     else {
       session.clientId = answer.clientId
-      if (answer.signedIn) session.status = 'signed-in'
-      else signedOut(null)
+      // Not `signedOut`: a link opened without a session keeps its filters until sign-in.
+      session.status = answer.signedIn ? 'signed-in' : 'signed-out'
     }
   } catch {
     // On this machine the screens explain it themselves, as they always have.
