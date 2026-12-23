@@ -41,6 +41,11 @@ variable "ingest_token" {
 variable "session_secret" {
   type      = string
   sensitive = true
+  ephemeral = true
+}
+
+variable "session_secret_version" {
+  type = number
 }
 
 variable "google_client_id" {
@@ -74,6 +79,12 @@ resource "vercel_project" "this" {
   name         = var.name
   node_version = "24.x"
 
+  # Previews and per-deployment URLs ask for a Vercel login; the production
+  # address stays open and has the Google sign-in of the app.
+  vercel_authentication = {
+    deployment_type = "standard_protection_new"
+  }
+
   # Next to the database: by default, functions run in iad1.
   resource_config = {
     function_default_regions = [local.function_regions[var.database_region]]
@@ -100,9 +111,11 @@ resource "vercel_project_environment_variable" "ingest_token" {
 resource "vercel_project_environment_variable" "session_secret" {
   project_id = vercel_project.this.id
   key        = "HARNESS_DASHBOARD_SESSION_SECRET"
-  value      = var.session_secret
-  target     = ["production"]
-  sensitive  = true
+  value_wo   = var.session_secret
+  # Write-only, so Terraform only sends it again when this number changes.
+  value_wo_version = var.session_secret_version
+  target           = ["production"]
+  sensitive        = true
 }
 
 resource "vercel_project_environment_variable" "google_client_id" {

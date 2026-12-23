@@ -2,6 +2,28 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.5.1 - 2026-12-23
+
+### Añadido
+
+- Asistente de puesta en marcha en la nube (`scripts/deploy-wizard.sh`).
+- El asistente guarda las claves de Neon y Vercel en el llavero de macOS; `--olvidar-claves` las borra.
+- Archivo de bloqueo de los proveedores de Terraform.
+
+### Seguridad
+
+- El secreto de sesión ya no se guarda en el estado de Terraform. Para cambiarlo, sube `TF_VAR_session_secret_version`.
+- Las previsualizaciones de Vercel exigen iniciar sesión en Vercel.
+- Al actualizar, ejecuta el asistente: aplica la infraestructura y publica. Tendrás que volver a entrar en la web.
+
+### Corregido
+
+- En Vercel, la portada (`/`) daba error: la petición llegaba a la API en vez de a la página.
+- El asistente arregla el fallo «Unexpected Identity Change» de Terraform, también si una reparación anterior se quedó a medias.
+- El asistente comprueba que la dirección es de tu proyecto antes de enviar nada, y publica en el proyecto y equipo que ha creado Terraform.
+- Si no quieres enviar todavía, el asistente termina igualmente y te dice qué falta.
+- El asistente usa una versión fija de la CLI de Vercel, no pasa las claves a ella ni a npm, respeta `TF_VAR_domain` y habla en español.
+
 ## 0.5.0 - 2026-12-23
 
 ### Novedades

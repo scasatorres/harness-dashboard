@@ -60,3 +60,9 @@ variable "neon_history_retention_seconds" {
   type        = number
   default     = 21600
 }
+
+variable "session_secret_version" {
+  description = "Raise it to replace the session secret, which signs everyone out."
+  type        = number
+  default     = 1
+}

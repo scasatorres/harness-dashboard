@@ -16,3 +16,5 @@ e2e/.screens/
 *.tfvars.json
 *.tfplan
 crash.log
+.vercel
+.env*

@@ -4,6 +4,10 @@ Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras 
 
 **Las claves no se pegan en un chat ni se guardan en el repositorio.** Se escriben en la terminal y viven en variables de entorno de esa sesión.
 
+**Con asistente:** `./scripts/deploy-wizard.sh` te lleva por estos pasos en tu terminal, abre cada página y pide confirmación antes de crear, publicar o activar nada. Necesita Node, `jq`, `curl` y Terraform instalados. Lo que sigue es el mismo recorrido a mano.
+
+El asistente guarda las claves de Neon y Vercel en el llavero de macOS cuando Terraform las ha usado bien, y macOS pide permiso antes de dejar leerlas: pulsa «Permitir», no «Permitir siempre». Para borrarlas: `./scripts/deploy-wizard.sh --olvidar-claves`.
+
 ## 1. Requisitos
 
 - Node 22.12 o posterior, `jq` y este repositorio con `npm ci` hecho.
@@ -39,7 +43,7 @@ export TF_VAR_timezone=Europe/Madrid
 export TF_VAR_neon_org_id=<organización de Neon>
 ```
 
-Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas).
+Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas). Para cambiar el secreto de sesión, sube `TF_VAR_session_secret_version` (por defecto 1), aplica y vuelve a desplegar. Mantén después ese valor en todas las ejecuciones: si vuelve al anterior, se genera otro secreto.
 
 ## 4. Infraestructura
 
@@ -49,25 +53,35 @@ El estado de Terraform contiene secretos: se guarda fuera del repositorio y solo
 umask 077
 mkdir -p ~/.config/harness-dashboard/terraform
 terraform -chdir=infra init -backend-config="path=$HOME/.config/harness-dashboard/terraform/terraform.tfstate"
-terraform -chdir=infra providers lock -platform=darwin_arm64 -platform=linux_amd64
 terraform -chdir=infra apply
 terraform -chdir=infra plan     # no debe proponer cambios
 ```
 
-`providers lock` escribe `infra/.terraform.lock.hcl` con las sumas de los proveedores: súbelo al repositorio con un commit.
+Las versiones y sumas de los proveedores ya vienen fijadas en `infra/.terraform.lock.hcl`, que está en el repositorio. Solo si cambias la versión de un proveedor, actualízalo con `terraform -chdir=infra providers lock -platform=darwin_arm64 -platform=linux_amd64` y súbelo con un commit.
+
+Si Terraform falla con «Unexpected Identity Change» en `vercel_project` (un fallo del proveedor de Vercel), vuelve a importar el proyecto. Solo cambia el estado local, no toca nada en Vercel. El identificador (`prj_…`) sale en el mensaje de error:
+
+```sh
+terraform -chdir=infra state rm -backup="$HOME/.config/harness-dashboard/terraform/terraform.tfstate.before-reimport" module.app.vercel_project.this
+terraform -chdir=infra import module.app.vercel_project.this <prj_…>
+```
+
+Si el `import` falla, repítelo antes de cualquier `apply`.
 
 Las funciones de Vercel se colocan junto a la base de datos según `TF_VAR_neon_region` (`aws-eu-central-1` → `fra1`); solo valen las regiones de AWS de Neon. Tras desplegar, comprueba la región en el resumen del despliegue.
 
-Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
+Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. El secreto de sesión no queda en el estado, y las previsualizaciones piden iniciar sesión en Vercel. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
 
 Haz copia del archivo de estado en un sitio seguro. Si lo pierdes, hay que importar los recursos (`terraform import`).
 
 ## 5. Despliegue
 
 ```sh
-npx vercel link          # elige el proyecto que ha creado Terraform
-npx vercel deploy --prod
+npx vercel@69.8.0 link          # elige el equipo y el proyecto que ha creado Terraform
+npx vercel@69.8.0 deploy --prod
 ```
+
+Antes de seguir, comprueba en Vercel → Settings → Domains que la dirección es de tu proyecto: si el nombre de `vercel.app` ya era de otra persona, el tuyo tendrá otra dirección y no debes enviar nada a la primera.
 
 `.vercelignore` evita subir `.env`, `infra/` y las pruebas. Abre la dirección del panel (`terraform -chdir=infra output public_url`): pide entrar con Google y solo admite tu correo. La sesión dura 7 días.
 
@@ -93,6 +107,6 @@ El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashb
 
 ## Después
 
-- Actualizar: primero despliega (`npx vercel deploy --prod`) y luego actualiza tu Mac.
+- Actualizar: primero despliega (`npx vercel@69.8.0 deploy --prod`) y luego actualiza tu Mac.
 - Vigila la primera semana las horas de cómputo de Neon: un envío por minuto puede agotar las gratuitas si hay actividad casi continua.
 - Cambiar de proveedor: el `Dockerfile` sirve en cualquier sitio con un Postgres; en Terraform hay que escribir de nuevo `infra/modules/`.
