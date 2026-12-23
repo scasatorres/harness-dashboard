@@ -39,7 +39,7 @@ banner() {
   printf '%s  %s pasos%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
   printf '%s  Tú manejas el navegador; el asistente te dice qué hacer y recoge los\n' "$DIM"
   printf '  valores que copies. Puedes parar con Ctrl-C y volver a ejecutarlo:\n'
-  printf '  recuerda lo que no es secreto.%s\n' "$RESET"
+  printf '  recuerda tus respuestas.%s\n' "$RESET"
   pause "Pulsa Intro para empezar."
 }
 
@@ -189,7 +189,7 @@ repair_project_state() {
   fi
   say "Vuelvo a importar el proyecto de Vercel en el estado de Terraform."
   terraform -chdir=infra import -input=false "$address" "$id" || {
-    warn "No he podido importar el proyecto. Si ya lo borraste en Vercel, borra $pending y vuelve a ejecutar."
+    warn "No he podido importar el proyecto. Si ya lo borraste en Vercel, borra $pending y vuelve a ejecutar. Si el token de Vercel ha caducado: ./scripts/deploy-wizard.sh --olvidar-claves"
     return 1
   }
   rm -f "$pending"
@@ -292,10 +292,17 @@ save_key() {
 
 forget_keys() {
   has_keychain || return 0
-  local account
+  local account status failed=0
   for account in "${KEY_ACCOUNTS[@]}"; do
-    security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$account" >/dev/null 2>&1 || true
+    status=0
+    security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$account" >/dev/null 2>&1 || status=$?
+    # 44: there was no such key.
+    if ((status != 0 && status != 44)); then
+      warn "No he podido borrar «$account»: bórrala en Acceso a Llaveros."
+      failed=1
+    fi
   done
+  ((failed)) && return 1
   say "Claves borradas del llavero."
 }
 

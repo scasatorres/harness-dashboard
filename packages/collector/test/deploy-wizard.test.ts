@@ -131,7 +131,7 @@ describe.skipIf(!hasJq)('deploy wizard', { timeout: 30_000 }, () => {
     }
   })
 
-  function run(sync: string, extra: Record<string, string> = {}) {
+  function run(sync: string, extra: Record<string, string> = {}, savedKeys = false) {
     fake('curl', `cat >/dev/null
 case "$*" in
   */config*) echo '${answers.config}';;
@@ -139,7 +139,8 @@ case "$*" in
   *) echo '{"accountId":"team_1"}';;
 esac`)
     const input = [
-      '', 'mi-panel', 'id.apps.googleusercontent.com', 'yo@example.com', 'clave-neon', 'org-1', 'token-vercel',
+      '', 'mi-panel', 'id.apps.googleusercontent.com', 'yo@example.com',
+      ...(savedKeys ? ['org-1'] : ['clave-neon', 'org-1', 'token-vercel']),
       '', // after Terraform
       's', // publish
       '', // signed in
@@ -173,9 +174,25 @@ esac`)
 
   it('uses a saved key without asking for it', () => {
     fake('security', `case "$1" in find-*) echo guardada;; -i) cat >> "${log}";; esac`)
-    const result = run('s')
+    const result = run('s', {}, true)
+    expect(result.status).toBe(0)
     expect(result.stdout).toContain('Uso la clave guardada en el llavero.')
     expect(result.stdout).not.toContain('Pega la clave')
+  })
+
+  it('saves no key when Terraform fails', () => {
+    fake('terraform', '[[ "$2" != apply ]]')
+    expect(run('s').status).toBe(1)
+    expect(calls().filter((line) => line.startsWith('add-generic-password'))).toEqual([])
+  })
+
+  it('says so when a saved key cannot be deleted', () => {
+    fake('security', 'exit 51')
+    const result = spawnSync('bash', [join(root, 'repo/scripts/deploy-wizard.sh'), '--olvidar-claves'], {
+      env: env(), encoding: 'utf8',
+    })
+    expect(result.status).toBe(1)
+    expect(result.stdout).not.toContain('Claves borradas')
   })
 
   it('deletes the saved keys on request', () => {
