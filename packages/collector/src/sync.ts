@@ -86,6 +86,14 @@ interface Item {
   json: string
 }
 
+/** Forgets what was delivered, but not which sessions and catalog the server has. */
+const unsent = (state: SyncState): SyncState => ({
+  endpoint: state.endpoint,
+  sessions: Object.fromEntries(Object.keys(state.sessions).map((id) => [id, ''])),
+  quota: [],
+  catalog: state.catalog === null ? null : '',
+})
+
 async function pending(config: Config, state: SyncState): Promise<Item[]> {
   const items: Item[] = []
   const add = (kind: Item['kind'], key: string, value: object, sent: (hash: string) => boolean) => {
@@ -109,8 +117,10 @@ async function pending(config: Config, state: SyncState): Promise<Item[]> {
     }
   }
 
-  for (const summary of (await readSummaries(config.dataDir)).filter(hasActivity)) {
+  for (const summary of await readSummaries(config.dataDir)) {
     if (!/^[\w-]{1,80}$/.test(summary.id)) continue
+    // One left without activity still has to replace the figures the server holds.
+    if (!hasActivity(summary) && !Object.hasOwn(state.sessions, summary.id)) continue
     add('session', summary.id, toCloudSummary(summary), (h) => h === state.sessions[summary.id])
   }
   return items
@@ -162,6 +172,15 @@ export interface SyncOptions {
   timeoutMs?: number
 }
 
+/** Only the server's own confirmation counts: any other page may answer 200. */
+function accepted(answer: string): boolean {
+  try {
+    return (JSON.parse(answer) as { ok?: unknown } | null)?.ok === true
+  } catch {
+    return false
+  }
+}
+
 /** Retries what may pass on its own: no network, a busy or failing server. */
 async function post(target: SyncTarget, json: string, options: SyncOptions): Promise<'ok' | 'rejected'> {
   const delays = options.retryDelays ?? [1000, 4000, 10_000]
@@ -176,12 +195,12 @@ async function post(target: SyncTarget, json: string, options: SyncOptions): Pro
         redirect: 'manual',
         signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
       })
-      await response.arrayBuffer()
+      const answer = await response.text()
       const { status } = response
-      if (response.ok) return 'ok'
+      if (response.ok && accepted(answer)) return 'ok'
       if (status === 400 || status === 413) return 'rejected'
       if (status === 401 || status === 403) throw new SyncError('El servidor ha rechazado el token.')
-      problem = `respuesta ${status}`
+      problem = `respuesta ${status}${response.ok ? ' sin confirmación' : ''}`
       if (status < 500 && status !== 408 && status !== 429) throw new SyncError(`No se puede enviar: ${problem}.`)
     } catch (error) {
       if (error instanceof SyncError) throw error
@@ -208,9 +227,12 @@ export interface SyncResult {
 export async function sync(config: Config, target: SyncTarget, options: SyncOptions = {}): Promise<SyncResult> {
   return withLock(config.dataDir, 'sync', async () => {
     const file = join(config.dataDir, 'sync-state.json')
-    const state = options.all
-      ? { endpoint: target.endpoint, sessions: {}, quota: [], catalog: null }
-      : await readState(file, target.endpoint)
+    let state = await readState(file, target.endpoint)
+    if (options.all) {
+      state = unsent(state)
+      // Before sending: if it fails, the next run still has everything to send.
+      await writeAtomic(file, JSON.stringify(state))
+    }
     const result: SyncResult = { sessions: 0, quota: 0, catalog: false, rejected: 0 }
 
     const remember = async (batch: Item[]) => {

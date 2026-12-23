@@ -1,8 +1,10 @@
+import { spawn } from 'node:child_process'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { collect, loadSyncTarget, sync, toCloudSummary, readSummaries } from '@harness-dashboard/collector'
-import { buildOverview } from '@harness-dashboard/shared'
+import { buildOverview, buildSkills } from '@harness-dashboard/shared'
 import { assistant, jsonl, tempHome, user } from '../../../packages/collector/test/fixtures'
 import { createApp } from '../src/app'
 import { createCloudApp } from '../src/cloud'
@@ -75,12 +77,48 @@ describe('cloud access', () => {
   })
 
   it('refuses to start without a long token, before touching the database', async () => {
-    const env = { DATABASE_URL: 'postgres://user@nowhere.invalid/db' }
+    const env = { HARNESS_DASHBOARD_DATABASE_URL: 'postgres://user@nowhere.invalid/db' }
     await expect(createCloudApp(env)).rejects.toThrow('32')
     await expect(createCloudApp({ ...env, HARNESS_DASHBOARD_INGEST_TOKEN: 'corto' })).rejects.toThrow('32')
     const store = pgStore(db)
     expect(() => createApp({ store, cloud: { store, ingestToken: 'corto' }, vaultDir: null, mandatorySkills: [] })).toThrow()
   })
+})
+
+describe('database setting', () => {
+  const generic = 'postgres://nobody@127.0.0.1:1/foreign'
+
+  it('ignores a generic DATABASE_URL', async () => {
+    const env = { DATABASE_URL: generic, HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN }
+    await expect(createCloudApp(env)).rejects.toThrow('HARNESS_DASHBOARD_DATABASE_URL is missing')
+  })
+
+  it('starts the local panel with a generic DATABASE_URL in the shell', async () => {
+    const home = await tempHome()
+    const child = spawn(process.execPath, ['--import', 'tsx', 'apps/api/src/start.ts'], {
+      cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+      env: {
+        PATH: process.env.PATH,
+        HOME: home.home,
+        DATABASE_URL: generic,
+        HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN,
+        // Any free port.
+        HARNESS_DASHBOARD_PORT: String(20_000 + (process.pid % 20_000)),
+        HARNESS_DASHBOARD_NO_OPEN: '1',
+      },
+    })
+    let output = ''
+    child.stdout.on('data', (c) => (output += c))
+    child.stderr.on('data', (c) => (output += c))
+    const closed = new Promise((done) => child.once('close', done))
+    try {
+      await expect.poll(() => output, { timeout: 15_000 }).toContain('http://127.0.0.1:')
+    } finally {
+      child.kill('SIGKILL')
+      await closed
+      await home.cleanup()
+    }
+  }, 20_000)
 })
 
 describe('ingest validation', () => {
@@ -121,6 +159,24 @@ describe('ingest validation', () => {
     expect((await ingest(url, { sessions: Array(101).fill(summary('many')) })).status).toBe(400)
     expect((await ingest(url, `{"x":"${'x'.repeat(4_100_000)}"}`)).status).toBe(413)
     expect('payload' in parseIngest({ quota: [{ at: 1 }], catalog: { skills: [], preloadedBy: {} } })).toBe(true)
+  })
+})
+
+describe('data keys named like object properties', () => {
+  it('accepts them as skill names', () => {
+    const catalog = { skills: ['prototype', 'constructor'], preloadedBy: { prototype: ['a'], constructor: ['b'] } }
+    expect(parseIngest({ catalog })).toEqual({ payload: { catalog } })
+    const polluting = JSON.parse('{"catalog":{"skills":[],"preloadedBy":{"__proto__":["a"]}}}')
+    expect(parseIngest(polluting)).toHaveProperty('invalid')
+  })
+
+  it('does not take them for preloaded skills', () => {
+    const skills = buildSkills([], { skills: ['constructor'], preloadedBy: {} }, [], {
+      period: 'all',
+      project: null,
+      includeTests: false,
+    })
+    expect(skills.chosen[0]).toMatchObject({ name: 'constructor', preloadedBy: [] })
   })
 })
 

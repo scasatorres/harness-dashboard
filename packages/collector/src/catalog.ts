@@ -83,15 +83,16 @@ export async function readInstalledCatalog(claudeDir: string): Promise<Catalog> 
     agentDirs.push({ dir: join(root, 'agents'), prefix: `${plugin}:` })
   }
 
-  const preloadedBy: Record<string, string[]> = {}
+  // A map: a skill may be called like a property of every object, such as `constructor`.
+  const preloadedBy = new Map<string, string[]>()
   for (const { dir, prefix } of agentDirs) {
     for (const file of (await list(dir)).filter((f) => f.endsWith('.md')).sort()) {
       for (const name of preloadedSkills((await text(join(dir, file))) ?? '')) {
         for (const skill of installedNames(name, prefix, skills)) {
-          ;(preloadedBy[skill] ??= []).push(prefix + file.slice(0, -3))
+          preloadedBy.set(skill, [...(preloadedBy.get(skill) ?? []), prefix + file.slice(0, -3)])
         }
       }
     }
   }
-  return { skills: [...skills].sort(), preloadedBy }
+  return { skills: [...skills].sort(), preloadedBy: Object.fromEntries(preloadedBy) }
 }

@@ -12,7 +12,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 ### Qué tienes que hacer
 
-- Ejecuta `npm ci`. Si usas solo el panel local, nada más: funciona igual y sin variables nuevas. Comprueba que tu terminal no define `DATABASE_URL`, porque `npm start` arrancaría en modo nube.
+- Ejecuta `npm ci`. Si usas solo el panel local, nada más: funciona igual y sin variables nuevas. El modo nube solo se activa con `HARNESS_DASHBOARD_DATABASE_URL`: una `DATABASE_URL` de tu terminal no se usa.
 - Para probar el envío, sigue «Copia en la nube» en el `README.md`.
 
 ## 0.3.0 - 2026-12-23

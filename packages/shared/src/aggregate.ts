@@ -383,7 +383,7 @@ export function buildSkills(
     uses: inPeriod.get(name)?.uses ?? 0,
     sessions: inPeriod.get(name)?.sessions.size ?? 0,
     lastUsed: lastUsed.get(name) ?? null,
-    preloadedBy: catalog.preloadedBy[name] ?? [],
+    preloadedBy: Object.hasOwn(catalog.preloadedBy, name) ? catalog.preloadedBy[name]! : [],
   })
   const status = (r: SkillRow): SkillStatus => {
     if (!r.installed) return 'not-installed'

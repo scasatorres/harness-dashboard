@@ -46,7 +46,7 @@ jobs:
         run: |
           token=$(openssl rand -hex 32)
           docker run -d --name app --network host \
-            -e DATABASE_URL=postgres://postgres@localhost:5432/postgres \
+            -e HARNESS_DASHBOARD_DATABASE_URL=postgres://postgres@localhost:5432/postgres \
             -e HARNESS_DASHBOARD_INGEST_TOKEN="$token" harness-dashboard
           url=http://127.0.0.1:4319
           curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "$url/"

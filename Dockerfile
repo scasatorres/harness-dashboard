@@ -1,4 +1,4 @@
-# The deployed (cloud) copy. It needs DATABASE_URL and HARNESS_DASHBOARD_INGEST_TOKEN.
+# The deployed (cloud) copy. It needs HARNESS_DASHBOARD_DATABASE_URL and HARNESS_DASHBOARD_INGEST_TOKEN.
 FROM node:24-slim AS web
 WORKDIR /app
 COPY . .

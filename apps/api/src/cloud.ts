@@ -11,14 +11,14 @@ import { pgStore } from './pg-store'
  */
 export async function createCloudApp(env: NodeJS.ProcessEnv, webDir?: string, authenticate?: RequestHandler) {
   const ingestToken = env.HARNESS_DASHBOARD_INGEST_TOKEN ?? ''
-  // Checked before connecting, so a stray DATABASE_URL is never touched.
+  // Checked before connecting, so no database is touched by a bad setup.
   if (ingestToken.length < MIN_TOKEN_LENGTH) {
     throw new Error(`HARNESS_DASHBOARD_INGEST_TOKEN needs ${MIN_TOKEN_LENGTH} characters or more.`)
   }
-  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is missing.')
+  if (!env.HARNESS_DASHBOARD_DATABASE_URL) throw new Error('HARNESS_DASHBOARD_DATABASE_URL is missing.')
   // Days and periods must be counted in the time zone of the machine that sends.
   if (env.HARNESS_DASHBOARD_TZ) process.env.TZ = env.HARNESS_DASHBOARD_TZ
-  const db = pgDatabase(env.DATABASE_URL)
+  const db = pgDatabase(env.HARNESS_DASHBOARD_DATABASE_URL)
   try {
     await migrate(db)
   } catch (error) {

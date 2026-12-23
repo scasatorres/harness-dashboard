@@ -85,6 +85,8 @@ export const toCloudCatalog = (catalog: Catalog): Catalog => ({
   skills: names(catalog.skills),
   preloadedBy: Object.fromEntries(
     Object.entries(catalog.preloadedBy)
+      // The server rejects it, and with it the whole catalog.
+      .filter(([skill]) => skill !== '__proto__')
       .slice(0, MAX.names)
       .map(([skill, agents]) => [name(skill), names(agents)]),
   ),

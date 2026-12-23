@@ -17,17 +17,19 @@ let server: Server
 let target: SyncTarget
 let bodies: string[]
 let answer: (body: string) => number
+let reply: string
 
 beforeEach(async () => {
   home = await tempHome()
   bodies = []
   answer = () => 200
+  reply = '{"ok":true}'
   server = createServer((req, res) => {
     let body = ''
     req.on('data', (chunk) => (body += chunk))
     req.on('end', () => {
       bodies.push(body)
-      res.writeHead(answer(body)).end()
+      res.writeHead(answer(body)).end(reply)
     })
   }).listen(0, '127.0.0.1')
   await new Promise((done) => server.once('listening', done))
@@ -133,6 +135,50 @@ describe('sync', () => {
     expect(await run({ all: true })).toMatchObject({ sessions: 1 })
     target = { ...target, endpoint: target.endpoint + '?other' }
     expect(await run()).toMatchObject({ sessions: 1 })
+  })
+
+  it('still sends everything next time if a full resend fails', async () => {
+    await session('s1')
+    await collectAll()
+    await run()
+    answer = () => 503
+    await expect(run({ all: true })).rejects.toThrow('No se ha podido enviar')
+    answer = () => 200
+    expect(await run()).toMatchObject({ sessions: 1 })
+  })
+
+  it('updates a sent session that has no activity left, also in a full resend', async () => {
+    await session('s1')
+    await collectAll()
+    await run()
+    const { dataDir } = home.config()
+    const [stored] = await readSummaries(dataDir)
+    await writeFile(join(dataDir, 'sessions', 's1.json'), JSON.stringify({ ...stored, parts: {} }))
+    bodies = []
+    expect(await run()).toMatchObject({ sessions: 1 })
+    expect(sent()[0].sessions[0]).toMatchObject({ id: 's1', parts: {} })
+    expect(await run()).toMatchObject({ sessions: 0 })
+    expect(await run({ all: true })).toMatchObject({ sessions: 1 })
+  })
+
+  it('takes a delivery as accepted only when the server says ok', async () => {
+    await session('s1')
+    await collectAll()
+    for (const other of ['', '<!doctype html>', '{"ok":false}', 'null']) {
+      reply = other
+      await expect(run(), other).rejects.toThrow('sin confirmación')
+    }
+    reply = '{"ok":true}'
+    expect(await run()).toMatchObject({ sessions: 1 })
+  })
+
+  it('sends a catalog with skills named like object properties', async () => {
+    const names = ['__proto__', 'constructor', 'prototype']
+    for (const name of names) await home.put(`.claude/skills/${name}/SKILL.md`, '---\n---\n')
+    await home.put('.claude/agents/coder.md', `---\nskills: ${names.join(', ')}\n---\n`)
+    await collectAll()
+    expect(await run()).toMatchObject({ catalog: true, rejected: 0 })
+    expect(sent()[0].catalog.preloadedBy).toEqual({ constructor: ['coder'], prototype: ['coder'] })
   })
 
   it('retries a failing server and loses nothing without network', async () => {

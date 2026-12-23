@@ -33,7 +33,7 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 
 ## Copia en la nube
 
-La misma aplicación puede servirse con una base Postgres y recibir los datos de tu equipo. Con `DATABASE_URL` definida, `npm start` arranca en modo nube; sin ella, el panel local de siempre, que no usa la red.
+La misma aplicación puede servirse con una base Postgres y recibir los datos de tu equipo. Con `HARNESS_DASHBOARD_DATABASE_URL` definida, `npm start` arranca en modo nube; sin ella, el panel local de siempre, que no usa la red. Una `DATABASE_URL` de tu terminal no cuenta.
 
 **Todavía no se puede usar para ver las cifras desde fuera:** el inicio de sesión llega en la 0.5.0 y, hasta entonces, todas las rutas de lectura responden 401. Solo funciona el envío.
 
@@ -50,7 +50,7 @@ docker run -p 4319:4319 --env-file <archivo-fuera-del-repositorio> harness-dashb
 
 | Variable | Uso |
 | --- | --- |
-| `DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) |
+| `HARNESS_DASHBOARD_DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) |
 | `HARNESS_DASHBOARD_INGEST_TOKEN` | Token del envío, de 32 caracteres o más (`openssl rand -hex 32`) |
 | `HARNESS_DASHBOARD_TZ` | Zona horaria de tu equipo, como `Europe/Madrid`. Sin ella, los días se cuentan en la del servidor y los totales por periodo pueden no coincidir |
 | `PORT` | Puerto; por defecto, `HARNESS_DASHBOARD_PORT` o `4319` |

@@ -53,12 +53,13 @@ const object =
 
 const RESERVED = ['__proto__', 'constructor', 'prototype']
 
+/** An object whose keys are data. `__proto__` is never one of them. */
 const record =
-  (key: Check, value: Check, max: number): Check =>
+  (key: Check, value: Check, max: number, reserved = RESERVED): Check =>
   (v, at) => {
     if (!isObject(v) || Object.keys(v).length > max) return fail(at)
     for (const [k, item] of Object.entries(v)) {
-      if (RESERVED.includes(k)) fail(at)
+      if (reserved.includes(k)) fail(at)
       key(k, at)
       value(item, `${at}.*`)
     }
@@ -119,7 +120,11 @@ const payload = object(
       object({ at: (v, at) => (Number.isSafeInteger(v) && (v as number) >= 0 ? undefined : fail(at)) }, { fiveHour: window, sevenDay: window }),
       MAX.quota,
     ),
-    catalog: object({ skills: list(name, MAX.names), preloadedBy: record(name, list(name, MAX.names), MAX.names) }),
+    catalog: object({
+      skills: list(name, MAX.names),
+      // Keyed by skill name: `constructor` and `prototype` are valid ones.
+      preloadedBy: record(name, list(name, MAX.names), MAX.names, ['__proto__']),
+    }),
   },
 )
 

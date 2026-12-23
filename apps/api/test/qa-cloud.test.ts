@@ -246,6 +246,7 @@ const envFor = (url: string, more: object = {}) => ({
   HOME: home.home,
   HARNESS_DASHBOARD_SYNC_URL: url,
   HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN,
+  HARNESS_DASHBOARD_NO_OPEN: '1',
   ...more,
 })
 
@@ -262,8 +263,12 @@ function run(script: string, env: NodeJS.ProcessEnv, args: string[] = [], nodeAr
 }
 const syncCli = (url: string, more: object = {}) => run('packages/collector/src/sync-cli.ts', envFor(url, more))
 
+/** What the cloud replies to a delivery it stored. */
+const OK = '{"ok":true}'
+const accept = (res: ServerResponse) => void res.writeHead(200, { 'content-type': 'application/json' }).end(OK)
+
 /** A server that records bodies; `handle` decides each answer. */
-async function capture(handle: (body: string, res: ServerResponse, req: IncomingMessage) => void = (_b, res) => void res.end()) {
+async function capture(handle: (body: string, res: ServerResponse, req: IncomingMessage) => void = (_b, res) => accept(res)) {
   const bodies: string[] = []
   const port = await listen(
     createServer((req, res) => {
@@ -413,7 +418,8 @@ describe('sync runs', () => {
     const server = await capture((body, res) => {
       const ok = !broken || ++calls === 1
       if (ok) accepted.push(body)
-      res.writeHead(ok ? 200 : 500).end()
+      if (ok) accept(res)
+      else res.writeHead(500).end()
     })
     const target = await loadSyncTarget(envFor(server.url))
     await expect(sync(home.config(), target, { retryDelays: [1] })).rejects.toThrow()
@@ -426,13 +432,49 @@ describe('sync runs', () => {
     expect([...first, ...ids(accepted)].sort()).toEqual(Array.from({ length: 130 }, (_, i) => `s${String(i).padStart(3, '0')}`))
   }, 60_000)
 
+  const notAccepted: [string, number, string][] = [
+    ['an empty body', 200, ''],
+    ['a login page', 200, '<!doctype html><title>Sign in</title>'],
+    ['plain text', 200, 'ok'],
+    ['an empty object', 200, '{}'],
+    ['ok false', 200, '{"ok":false}'],
+    ['ok as a string', 200, '{"ok":"true"}'],
+    ['null', 200, 'null'],
+    ['cut JSON', 200, '{"ok":true'],
+    ['no content', 204, ''],
+  ]
+
+  it.each(notAccepted)('does not count a delivery answered with %s, and sends it again', async (_name, status, reply) => {
+    await session('s1')
+    await collect(home.config())
+    let good = false
+    const server = await capture((_b, res) => {
+      if (good) accept(res)
+      else res.writeHead(status).end(reply)
+    })
+    const target = await loadSyncTarget(envFor(server.url))
+    await expect(sync(home.config(), target, { retryDelays: [] })).rejects.toThrow()
+    good = true
+    server.bodies.length = 0
+    expect(await sync(home.config(), target)).toMatchObject({ sessions: 1 })
+    expect(ids(server.bodies)).toEqual(['s1'])
+  })
+
+  it('exits with an error, not success, when the reply is not the expected one', async () => {
+    await session('s1')
+    const server = await capture((_b, res) => void res.end())
+    const r = await syncCli(server.url).exit
+    expect(r.code, r.output).toBe(1)
+    expect(r.output).not.toContain(TOKEN)
+  }, 30_000)
+
   it('resends after a lost connection or a timeout', async () => {
     await session('s1')
     await collect(home.config())
     let mode: 'drop' | 'hang' | 'ok' = 'drop'
     const server = await capture((_b, res, req) => {
       if (mode === 'drop') req.socket.destroy()
-      else if (mode === 'ok') res.end()
+      else if (mode === 'ok') accept(res)
     })
     const target = await loadSyncTarget(envFor(server.url))
     await expect(sync(home.config(), target, { retryDelays: [1] })).rejects.toThrow()
@@ -449,7 +491,7 @@ describe('sync runs', () => {
     const first = new Promise<void>((done) => (arrived = done))
     const server = await capture((_b, res) => {
       arrived()
-      if (!hang) res.end()
+      if (!hang) accept(res)
     })
     const running = syncCli(server.url)
     await first
@@ -556,8 +598,17 @@ net.Socket.prototype.connect = function (...args) {
   }, 20_000)
 
   it('does not fall back to the open local panel when the database is unreachable', async () => {
-    const env = envFor('', { DATABASE_URL: 'postgres://nobody@127.0.0.1:1/none', HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN })
+    const free = createServer()
+    const port = await listen(free)
+    await new Promise((done) => free.close(done))
+    const env = envFor('', {
+      HARNESS_DASHBOARD_DATABASE_URL: 'postgres://nobody@127.0.0.1:1/none',
+      HARNESS_DASHBOARD_PORT: String(port),
+    })
     const r = await run('apps/api/src/start.ts', env).exit
     expect(r.code, r.output).toBe(1)
+    // It failed because of the database, not for a missing setting.
+    expect(r.output).toContain('ECONNREFUSED')
+    expect(r.output).not.toContain(`http://127.0.0.1:${port}`)
   }, 20_000)
 })
