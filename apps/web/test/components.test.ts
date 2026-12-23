@@ -1,3 +1,4 @@
+import QuotaPanel from '../src/components/QuotaPanel.vue'
 import { windowAt } from '../src/lib/quota'
 // @vitest-environment happy-dom
 import type { QuotaWindowState } from '@harness-dashboard/shared'
@@ -58,6 +59,33 @@ describe('windowAt', () => {
       windowSeconds: 800,
     })
     expect(windowAt({ status: 'none' }, 600)).toEqual({ status: 'none' })
+  })
+})
+
+describe('QuotaPanel', () => {
+  afterEach(() => void vi.useRealTimers())
+
+  it('counts down between answers and starts again from a new one', async () => {
+    vi.useFakeTimers()
+    const window = {
+      status: 'current' as const,
+      usedPercentage: 42,
+      freePercentage: 58,
+      resetsAt: 10_000,
+      readAt: 1000,
+      windowSeconds: 18_000,
+      elapsedPercentage: 50,
+    }
+    const quota = (now: number) => ({ now, fiveHour: window, sevenDay: { status: 'none' as const } })
+    const panel = mount(QuotaPanel, { props: { quota: quota(1000) } })
+    const left = () => panel.findAllComponents(QuotaWindow)[0]!.props('now')
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(left()).toBe(1300)
+    await panel.setProps({ quota: quota(5000) })
+    expect(left()).toBe(5000)
+    await vi.advanceTimersByTimeAsync(100 * 60_000)
+    expect(panel.text()).toContain('Sin lectura desde el reinicio')
+    panel.unmount()
   })
 })
 
