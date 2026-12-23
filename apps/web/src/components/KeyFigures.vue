@@ -5,7 +5,6 @@ import { computed } from 'vue'
 import { PERIOD_PHRASE } from '../composables/filters'
 import {
   NB,
-  NO_PRICE,
   formatInt,
   formatPercent,
   formatDay,
@@ -136,12 +135,12 @@ const cacheUse = computed(() => props.overview.figures.cacheUsePercentage)
         <dd v-if="perSession !== null && (perSession === 0 || perSession >= 0.005)" class="v">
           {{ formatUsdBare(perSession) }}{{ NB }}<span>US$</span>
         </dd>
-        <dd v-else class="v">{{ formatUsd(perSession) }}</dd>
+        <dd v-else class="v">{{ perSession === null ? 'sin datos' : formatUsd(perSession) }}</dd>
         <dd v-if="perSession !== null" class="sub2">
           {{ formatUsd(overview.total.costUsd) }} entre
           {{ plural(overview.figures.sessions, 'sesión', 'sesiones') }}
         </dd>
-        <dd v-else class="sub2">no se puede calcular: {{ NO_PRICE }}</dd>
+        <dd v-else class="sub2">no se puede calcular: hay tokens sin precio</dd>
       </div>
       <div>
         <dt>Uso de caché</dt>

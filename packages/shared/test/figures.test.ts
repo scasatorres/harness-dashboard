@@ -95,6 +95,14 @@ describe('key figures', () => {
     expect(ready(list).cost).toEqual({ current: 5, previous: 2, changePercentage: 150 })
   })
 
+  it('has no average when some tokens have no price, since it would read low', () => {
+    const list = [
+      session('priced', [bucket('2026-12-20')]),
+      session('unknown', [bucket('2026-12-20', { model: 'claude-inventado-9' })]),
+    ]
+    expect(of(list).figures).toMatchObject({ sessions: 2, costPerSessionUsd: null })
+  })
+
   it('has no average without a price and no cache use without input', () => {
     const list = [session('x', [bucket('2026-12-20', { model: 'claude-inventado-9', input: 0, output: 10 })])]
     expect(of(list).figures).toEqual({ sessions: 1, costPerSessionUsd: null, cacheUsePercentage: null })

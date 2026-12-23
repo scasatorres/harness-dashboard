@@ -108,7 +108,7 @@ describe('key figures', () => {
       figures: { sessions: 2, costPerSessionUsd: null, cacheUsePercentage: null },
     })
     expect(cards[0]).toContain('sin precio')
-    expect(cards[2]).toContain('no se puede calcular')
+    expect(cards[2]).toContain('sin datosno se puede calcular: hay tokens sin precio')
     expect(cards[3]).toContain('sin datos')
   })
 })

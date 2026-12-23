@@ -6,7 +6,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 ### Novedades
 
-- Resumen empieza con cuatro cifras clave: coste equivalente, sesiones con actividad, coste medio por sesión y uso de caché.
+- Resumen empieza con cuatro cifras clave: coste equivalente, sesiones con actividad, coste medio por sesión y uso de caché. Si hay tokens sin precio, el coste medio no se calcula y se dice por qué.
 - El coste y las sesiones se comparan con los 7 o 30 días anteriores, contando solo días cerrados (hasta ayer). Si no se puede comparar, se dice por qué.
 - En la nube, si el último envío es anterior a ayer, un aviso dice que esos días pueden faltar en la comparación.
 

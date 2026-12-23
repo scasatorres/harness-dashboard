@@ -282,7 +282,9 @@ function keyFigures(total: Total, sessions: number): KeyFigures {
   const read = input + cacheWrite5m + cacheWrite1h + cacheRead
   return {
     sessions,
-    costPerSessionUsd: total.costUsd === null || sessions === 0 ? null : total.costUsd / sessions,
+    // With tokens without price the total is short, and so would the average be.
+    costPerSessionUsd:
+      total.costUsd === null || total.unpricedTokens > 0 || sessions === 0 ? null : total.costUsd / sessions,
     cacheUsePercentage: read === 0 ? null : (cacheRead / read) * 100,
   }
 }
