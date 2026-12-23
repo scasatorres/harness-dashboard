@@ -50,6 +50,11 @@ export function useFiltersInUrl(): void {
     pending = false
     write()
   })
+  // A navigation that throws, such as a screen that cannot be downloaded, never reaches `afterEach`.
+  router.onError(() => {
+    pending = false
+    write()
+  })
 
   function write() {
     if (!read || pending) return

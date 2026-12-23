@@ -37,4 +37,27 @@ describe('a filter changed while a screen is still loading', () => {
     expect(router.currentRoute.value.fullPath).toBe('/agentes?periodo=30d')
     wrapper.unmount()
   })
+
+  it('keeps writing the address after a screen fails to load', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: Screen },
+        { path: '/agentes', component: () => Promise.reject(new Error('no se pudo descargar')) },
+      ],
+    })
+    router.onError(() => {})
+    filters.period = '7d'
+    await router.push('/')
+    const wrapper = mount(Root, { global: { plugins: [router] } })
+    await flushPromises()
+
+    await router.push('/agentes').catch(() => {})
+    await flushPromises()
+    filters.period = '30d'
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/?periodo=30d')
+    wrapper.unmount()
+  })
 })
