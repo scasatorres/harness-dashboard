@@ -1,11 +1,11 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   buildAgents,
   buildOverview,
   buildSessionDetail,
   buildSessions,
-  UNATTRIBUTED,
   type Filters,
 } from '@harness-dashboard/shared'
 import { collect } from '../src/collect'
@@ -40,24 +40,26 @@ const load = async () => {
 }
 
 describe('unattributed cost', () => {
-  it('is its own row, part of totals, shares and the daily series', async () => {
+  it('is part of totals and the daily figures, but of no row or share', async () => {
     await log('s1', assistant(DAY, 'm1'), costState(1))
     const sessions = await load()
     const overview = buildOverview(sessions, ALL, NOW)
     expect(overview.total.costUsd).toBeCloseTo(1)
     expect(overview.total.tokens.input).toBe(1500)
-    const row = overview.agents.find((a) => a.isUnattributed)!
-    expect(row).toMatchObject({ agent: UNATTRIBUTED, launches: null, models: [] })
-    expect(row.costUsd).toBeCloseTo(1 - MESSAGE_USD)
-    expect(overview.agents.find((a) => a.isMain)!.costUsd).toBeCloseTo(MESSAGE_USD)
-    expect(overview.agents.reduce((s, a) => s + a.sharePercentage!, 0)).toBeCloseTo(100)
-    expect(overview.models.reduce((s, m) => s + m.costUsd!, 0)).toBeCloseTo(1)
-    expect(overview.daily.at(-1)).toMatchObject({ day: DAY, unattributedUsd: row.costUsd })
+    expect(overview.unattributedUsd).toBeCloseTo(1 - MESSAGE_USD)
+    for (const rows of [overview.agents, overview.models]) {
+      expect(rows).toHaveLength(1)
+      expect(rows[0]!.costUsd).toBeCloseTo(MESSAGE_USD)
+      expect(rows[0]!.sharePercentage).toBeCloseTo(100)
+    }
+    expect(overview.daily.at(-1)).toMatchObject({ day: DAY, unattributedUsd: overview.unattributedUsd })
     expect(overview.daily.at(-1)!.costUsd).toBeCloseTo(1)
+    expect(overview.daily.at(-1)!.attributedUsd).toBeCloseTo(MESSAGE_USD)
     expect(buildAgents(sessions, ALL, NOW).total.costUsd).toBeCloseTo(1)
-    expect(buildSessions(sessions, ALL, NOW).sessions[0]!.unattributedUsd).toBeCloseTo(row.costUsd!)
+    expect(buildSessions(sessions, ALL, NOW).sessions[0]!.unattributedUsd).toBeCloseTo(overview.unattributedUsd)
     const detail = buildSessionDetail(sessions[0]!, [])
-    expect(detail.agents.find((a) => a.isUnattributed)).toMatchObject({ model: null })
+    expect(detail.agents).toHaveLength(1)
+    expect(detail.agents[0]!.sharePercentage).toBeCloseTo(100)
     expect(detail.costUsd).toBeCloseTo(1)
   })
 
@@ -65,7 +67,7 @@ describe('unattributed cost', () => {
     await log('low', assistant(DAY, 'a'), costState(0))
     await log('near', assistant(DAY, 'b'), costState(MESSAGE_USD + 0.00005))
     const overview = buildOverview(await load(), ALL, NOW)
-    expect(overview.agents.some((a) => a.isUnattributed)).toBe(false)
+    expect(overview.unattributedUsd).toBe(0)
     expect(overview.total.costUsd).toBeCloseTo(2 * MESSAGE_USD)
   })
 
@@ -88,9 +90,9 @@ describe('unattributed cost', () => {
       assistant(DAY, 'u', { model: 'claude-future-9' }),
       costState(MESSAGE_USD + 5, { 'claude-future-9': { costUSD: 5 } }),
     )
-    expect(buildOverview(await load(), ALL, NOW).agents.some((a) => a.isUnattributed)).toBe(false)
+    expect(buildOverview(await load(), ALL, NOW).unattributedUsd).toBe(0)
     await log('fork', assistant(DAY, 'm1'), assistant(DAY, 'f'), costState(9))
-    expect(buildOverview(await load(), ALL, NOW).agents.some((a) => a.isUnattributed)).toBe(false)
+    expect(buildOverview(await load(), ALL, NOW).unattributedUsd).toBe(0)
   })
 
   it('appears in the vault digest', async () => {
@@ -98,6 +100,66 @@ describe('unattributed cost', () => {
     await log('s1', assistant(DAY, 'm1'), costState(1))
     await load()
     await writeDigest(env.config(), false, NOW)
-    expect(await readFile(env.config().digestFile!, 'utf8')).toContain('| Sin atribuir |')
+    expect(await readFile(env.config().digestFile!, 'utf8')).toMatch(/De ese total, 1,00 US\$ no los asigna/)
+  })
+})
+
+describe('generic agent', () => {
+  const sub = async (name: string, agentType: string, extra: object) => {
+    await env.put(`.claude/projects/demo/g/subagents/agent-${name}.jsonl`, jsonl(assistant(DAY, name, { extra })))
+    await env.put(`.claude/projects/demo/g/subagents/agent-${name}.meta.json`, JSON.stringify({ agentType }))
+  }
+
+  it('is broken down by skill and adds up, also in the digest', async () => {
+    await mkdir(env.vault, { recursive: true })
+    await log('g', assistant(DAY, 'main'))
+    await sub('a', 'general-purpose', { attributionSkill: 'security-review' })
+    await sub('b', 'general-purpose', { attributionSkill: 'kit:research' })
+    await sub('c', 'general-purpose', { attributionSkill: 'otra' })
+    await sub('d', 'general-purpose', { attributionSkill: 'no es un nombre' })
+    await sub('e', 'coder', {})
+    const sessions = await load()
+    const row = buildAgents(sessions, ALL, NOW).agents.find((a) => a.agent === 'general-purpose')!
+    expect(row.bySkill!.map((s) => s.label).sort()).toEqual([
+      'Investigación',
+      'Revisión de seguridad',
+      'Sin skill',
+      'otra',
+    ])
+    expect(row.bySkill!.reduce((n, s) => n + s.costUsd!, 0)).toBeCloseTo(row.costUsd!)
+    expect(row.bySkill!.reduce((n, s) => n + s.sharePercentage!, 0)).toBeCloseTo(row.sharePercentage!)
+    expect(row.bySkill!.reduce((n, s) => n + s.launches, 0)).toBe(row.launches)
+    expect(JSON.stringify(sessions)).not.toContain('no es un nombre')
+    const detail = buildSessionDetail(sessions[0]!, [])
+    expect(detail.agents.filter((a) => a.skill !== null)).toHaveLength(4)
+
+    await writeDigest(env.config(), false, NOW)
+    const note = await readFile(env.config().digestFile!, 'utf8')
+    expect(note).toContain('| Agente genérico |')
+    expect(note).toContain('| Revisión de seguridad |')
+    expect(note).not.toContain('general-purpose')
+  })
+
+  it('keeps the launch skill, not one loaded half way through', async () => {
+    await log('g', assistant(DAY, 'main'))
+    await sub('a', 'general-purpose', {})
+    const path = join(env.home, '.claude/projects/demo/g/subagents/agent-a.jsonl')
+    const later = { ...JSON.parse((await readFile(path, 'utf8')).trim().split('\n')[0]!), attributionSkill: 'research' }
+    later.message = { ...later.message, id: 'later' }
+    await appendFile(path, `${JSON.stringify(later)}\n`)
+    const row = buildAgents(await load(), ALL, NOW).agents.find((a) => a.agent === 'general-purpose')!
+    expect(row.bySkill!.map((s) => s.label)).toEqual(['Sin skill'])
+  })
+
+  it('says the skill is unknown for an old summary whose log is gone', async () => {
+    await log('g', assistant(DAY, 'main'))
+    await sub('a', 'general-purpose', { attributionSkill: 'research' })
+    const [session] = await load()
+    delete session!.parts['subagents/agent-a.jsonl']!.skill
+    session!.schemaVersion = 3
+    await writeFile(join(env.config().dataDir, 'sessions/g.json'), JSON.stringify(session))
+    await rm(join(env.home, '.claude/projects/demo/g'), { recursive: true })
+    const row = buildAgents(await load(), ALL, NOW).agents.find((a) => a.agent === 'general-purpose')!
+    expect(row.bySkill!.map((s) => s.label)).toEqual(['Skill desconocida'])
   })
 })

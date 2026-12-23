@@ -12,8 +12,9 @@ test.describe('API figures agree across screens', () => {
       expect(agents.total.costUsd).toBeCloseTo(overview.total.costUsd)
       expect(sum(sessions.sessions, 'periodCostUsd')).toBeCloseTo(overview.total.costUsd)
       expect(sum(overview.daily, 'costUsd')).toBeCloseTo(overview.total.costUsd)
-      expect(sum(overview.agents, 'costUsd')).toBeCloseTo(overview.total.costUsd)
-      expect(sum(overview.models, 'costUsd')).toBeCloseTo(overview.total.costUsd)
+      const assigned = overview.total.costUsd - overview.unattributedUsd
+      expect(sum(overview.agents, 'costUsd')).toBeCloseTo(assigned)
+      expect(sum(overview.models, 'costUsd')).toBeCloseTo(assigned)
     })
   }
 })
@@ -77,15 +78,18 @@ test('regression: the unpriced notice does not say "sin precio" twice', async ({
   await expect(region).not.toContainText('(sin precio) sin precio')
 })
 
-test('"Sin atribuir" appears as a row and in the daily series, and cost is labelled as list price', async ({ page }) => {
+test('unassigned cost is only a note next to the total, and cost is labelled as list price', async ({ page }) => {
+  const note = /(De este total|Del coste del periodo), 41,25\sUS\$ no los asigna Claude Code a ningún agente/
   await page.goto('/')
-  await expect(page.getByRole('region', { name: 'Modelos' })).toContainText('Sin atribuir')
-  await expect(page.getByRole('button', { name: /50,00\sUS\$\. .*Sin atribuir 41,25/ })).toBeVisible()
   const daily = page.getByRole('region', { name: 'Coste equivalente por día' })
+  await expect(daily.getByText(note)).toBeVisible()
+  await expect(daily.getByRole('button', { name: /8,75\sUS\$\. Opus/ })).toBeVisible()
   await daily.getByText('Ver como tabla').click()
-  await expect(daily.getByRole('table')).toContainText('Sin atribuir')
+  await expect(daily.getByRole('table')).toContainText('Total')
   for (const path of ['/', '/agentes', '/sesiones', '/sesiones/alfa']) {
     await page.goto(path)
+    await expect(page.getByText(note).first(), path).toBeVisible()
+    await expect(page.getByRole('main'), path).not.toContainText('Sin atribuir')
     await expect(page.getByText(/precio de lista de la API/).first(), path).toBeVisible()
   }
 })

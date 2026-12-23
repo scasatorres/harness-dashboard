@@ -107,6 +107,9 @@ details.astable summary{min-height:44px;cursor:pointer;padding-top:.6rem;color:v
 .rank li{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;padding:.6rem 0}
 .rank .rn{overflow-wrap:anywhere}.rv{text-align:right}.rv .muted{display:inline-block;min-width:4.2em}
 .rb{grid-column:1/-1;height:8px}.rb i{display:block;height:100%;border-radius:2px}
+.rank-parts{grid-column:1/-1;list-style:none;margin:0;padding:0 0 0 1rem;font-size:.875rem;color:var(--muted)}
+.rank .rank-parts li{padding:.15rem 0}
+.skill-row th{padding-left:1rem;font-weight:400;color:var(--muted)}
 .unpriced-row{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:space-between;max-width:none}
 table{width:100%;border-collapse:collapse;font-size:.925rem}
 th,td{text-align:left;padding:.7rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
@@ -171,7 +174,6 @@ main:focus{outline:none}
 abbr{text-decoration:none}
 .m-other i{background-color:var(--ink);clip-path:polygon(50% 0,100% 100%,0 100%)}
 .s-other{background-color:var(--ink);background-image:repeating-linear-gradient(0deg,transparent 0 3px,var(--bg) 3px 4px)}
-.m-unattributed i,.s-unattributed{background-color:var(--none);background-image:repeating-linear-gradient(45deg,transparent 0 2px,var(--bg) 2px 3px)}
 .report h4,.report h5,.report h6{font-size:1.05rem;margin-top:1rem}
 .report{overflow-wrap:anywhere}.report+.report{margin-top:1rem}
 .report pre{overflow-x:auto;font-size:.875rem}.report table{display:block;overflow-x:auto}

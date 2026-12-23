@@ -99,6 +99,8 @@ export async function parseLog(
   let cwd: string | null = null
   let gitBranch: string | null = null
   let agent: string | null = null
+  let skill: string | null = null
+  let replied = false
   let turn = 0
   let lineNumber = 0
   let pendingBad: number | null = null
@@ -134,6 +136,12 @@ export async function parseLog(
     gitBranch ??= str(entry.gitBranch)
     agent ??= str(entry.attributionAgent)
     if (str(entry.attributionSkill)) attributed.add(entry.attributionSkill)
+    // The first reply says what the agent was launched with; skills it loads later do not count.
+    if (!replied && entry.type === 'assistant') {
+      replied = true
+      // A name only, never free text.
+      if (SAFE_NAME.test(str(entry.attributionSkill) ?? '')) skill = entry.attributionSkill
+    }
 
     if (entry.type === 'ai-title') aiTitle = str(entry.aiTitle) ?? aiTitle
     else if (entry.type === 'cost-state') costState = parseCostState(entry) ?? costState
@@ -214,6 +222,7 @@ export async function parseLog(
 
   return {
     part: {
+      skill: skill === null ? null : canonical(skill, catalog),
       firstAt,
       lastAt,
       usage: [...buckets.values()],

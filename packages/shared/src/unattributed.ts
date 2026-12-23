@@ -1,8 +1,6 @@
 import { bucketCost, modelKey } from './pricing'
 import type { SessionSummary, TokenCounts } from './types'
 
-export const UNATTRIBUTED = 'unattributed'
-
 // Smaller differences come from rounding.
 const MIN_USD = 0.0001
 

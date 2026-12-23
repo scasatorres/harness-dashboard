@@ -86,6 +86,7 @@ watch(session.error, (error) => {
         </div>
       </dl>
       <p class="note">Cifras de la sesión entera, sea cual sea el periodo elegido.</p>
+      <UnattributedNote :usd="data.unattributedUsd" />
       <p v-if="data.unpricedModels.length" class="notice">
         El coste no incluye
         {{ formatTokens(data.unpricedModels.reduce((n, m) => n + m.tokens, 0)) }} de tokens de modelos sin precio.
@@ -96,7 +97,8 @@ watch(session.error, (error) => {
       </p>
 
       <h3>Por agente y modelo</h3>
-      <table class="data mini">
+      <p v-if="data.agents.length === 0" class="muted">Ningún coste asignado a un agente.</p>
+      <table v-else class="data mini">
         <caption class="vh">Consumo por agente en esta sesión</caption>
         <thead>
           <tr>
@@ -108,11 +110,10 @@ watch(session.error, (error) => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in data.agents" :key="`${row.agent}-${row.model}`">
-            <th scope="row">{{ agentName(row) }}</th>
+          <tr v-for="row in data.agents" :key="`${row.agent}-${row.skill}-${row.model}`">
+            <th scope="row">{{ agentName(row) }}<small v-if="row.skill" class="sub">{{ row.skill }}</small></th>
             <td data-l="Modelo">
-              <ModelTag v-if="row.model !== null" :model="row.model" :unpriced="unpriced.has(row.model)" />
-              <span v-else class="muted">no aplica</span>
+              <ModelTag :model="row.model" :unpriced="unpriced.has(row.model)" />
             </td>
             <td data-l="Tokens" class="n">{{ formatTokens(row.totalTokens) }}</td>
             <td data-l="Coste equivalente" class="n strong">{{ formatUsd(row.costUsd) }}</td>
@@ -122,7 +123,6 @@ watch(session.error, (error) => {
           </tr>
         </tbody>
       </table>
-      <UnattributedNote v-if="data.agents.some((a) => a.isUnattributed)" />
       <CostNote />
 
       <h3>Skills usadas</h3>

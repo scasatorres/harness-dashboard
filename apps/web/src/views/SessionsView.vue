@@ -9,6 +9,7 @@ import FilterBar from '../components/FilterBar.vue'
 import NoData from '../components/NoData.vue'
 import ScreenState from '../components/ScreenState.vue'
 import SessionDetail from '../components/SessionDetail.vue'
+import UnattributedNote from '../components/UnattributedNote.vue'
 import { filters } from '../composables/filters'
 import { useMedia } from '../composables/media'
 import { useMeta } from '../composables/meta'
@@ -62,6 +63,7 @@ const detail = computed(() => chosen.value || (wide.value ? (data.value?.session
           <input v-model="query" type="search" placeholder="Buscar por título o proyecto" />
         </label>
         <p class="note" aria-live="polite">{{ count }}</p>
+        <UnattributedNote :usd="data.unattributedUsd" list />
         <ul class="sessions">
           <li v-for="row in shown" :key="row.id">
             <RouterLink

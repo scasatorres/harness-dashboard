@@ -104,9 +104,10 @@ export function setQuota(home: string, five?: [number, number], seven?: [number,
     appendFileSync(file, JSON.stringify({ at: now - 7200, fiveHour: win(five), sevenDay: win(seven) }) + '\n')
 }
 
-export async function startServer(port: number, options: { empty?: boolean; vault?: boolean; days?: number } = {}) {
+export async function startServer(port: number, options: { empty?: boolean; vault?: boolean; days?: number; seed?: (home: string) => void; env?: Record<string, string> } = {}) {
   const home = mkdtempSync(join(tmpdir(), 'hd-e2e-seed-'))
-  seedHome(home, options)
+  seedHome(home, { ...options, empty: options.empty || !!options.seed })
+  options.seed?.(home)
   const url = `http://127.0.0.1:${port}`
   const up = () => fetch(`${url}/api/meta`).then(() => true, () => false)
   if (await up()) throw new Error(`port ${port} is in use`)
@@ -123,6 +124,7 @@ export async function startServer(port: number, options: { empty?: boolean; vaul
       HARNESS_DASHBOARD_DIGEST: 'off',
       HARNESS_DASHBOARD_PORT: String(port),
       HARNESS_DASHBOARD_NO_OPEN: '1',
+      ...options.env,
     },
   })
   const stop = async () => {
