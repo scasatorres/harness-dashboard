@@ -198,6 +198,26 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
+# The Vercel provider (5.34.0) stores a new project without its team, then reads it
+# back with one and fails with "Unexpected Identity Change". Importing it again
+# rewrites the local state only; nothing changes in Vercel.
+repair_project_state() {
+  local address=module.app.vercel_project.this id=""
+  [[ -s "$STATE" ]] || return 0
+  if jq -e '[.resources[] | select(.type == "vercel_project")] | length == 0' "$STATE" >/dev/null; then
+    # An earlier repair stopped half way: the variables are there, the project is not.
+    jq -e 'any(.resources[]; .type == "vercel_project_environment_variable")' "$STATE" >/dev/null || return 0
+    id="$PROJECT_NAME"
+  else
+    id=$(jq -r '.resources[] | select(.type == "vercel_project") | .instances[0]
+      | select(.identity != null and .identity.team_id == null) | .identity.project_id' "$STATE")
+    [[ -n "$id" ]] || return 0
+    terraform -chdir=infra state rm "$address"
+  fi
+  say "Vuelvo a importar el proyecto de Vercel en el estado de Terraform."
+  terraform -chdir=infra import -input=false "$address" "$id"
+}
+
 run_wizard() {
 
 TOTAL_STAGES=9
@@ -265,8 +285,10 @@ export TF_VAR_project_name="$PROJECT_NAME" TF_VAR_google_client_id="$GOOGLE_CLIE
 export TF_VAR_allowed_email="$ALLOWED_EMAIL" TF_VAR_neon_org_id="$NEON_ORG_ID"
 export TF_VAR_timezone="${TF_VAR_timezone:-Europe/Madrid}"
 terraform -chdir=infra init -input=false -backend-config="path=$STATE"
+repair_project_state
 say "Terraform muestra lo que va a crear y pide que escribas «yes»."
 terraform -chdir=infra apply
+repair_project_state
 say "Compruebo que no quedan cambios pendientes."
 terraform -chdir=infra plan -detailed-exitcode >/dev/null \
   && say "Sin cambios pendientes." \
