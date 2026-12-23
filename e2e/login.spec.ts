@@ -160,7 +160,6 @@ for (const [state, syncedAt] of [
       expect(await part.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
     }
     await fits(page)
-    await fits(page)
   })
 }
 
