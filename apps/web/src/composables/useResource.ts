@@ -63,12 +63,17 @@ export function useResource<T>(url: MaybeRefOrGetter<string | null>, { keep = tr
   const onVisible = () => {
     if (!hidden()) void reload()
   }
-  if (cloud) document.addEventListener('visibilitychange', onVisible)
+  // Back from sleep, the first request may leave before the network is there.
+  if (cloud) {
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('online', onVisible)
+  }
   watch(requested, () => void reload())
   onScopeDispose(() => {
     latest++
     clearInterval(timer)
     document.removeEventListener('visibilitychange', onVisible)
+    window.removeEventListener('online', onVisible)
   })
 
   const data = computed(() => {

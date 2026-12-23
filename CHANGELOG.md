@@ -12,7 +12,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 ### Qué tienes que hacer
 
-- Ejecuta `./scripts/deploy-wizard.sh`: aplica la infraestructura, publica y reinstala el servicio. En el plan de Terraform, `neon_project` debe cambiar, nunca sustituirse.
+- Ejecuta `./scripts/deploy-wizard.sh`: aplica la infraestructura y publica. Responde que sí a enviar y a activar el servicio para que pase a 15 minutos (o ejecuta `npm run service:install`). En el plan de Terraform, `neon_project` debe cambiar, nunca sustituirse: si lo intentara, Terraform se detiene.
 
 ## 0.5.1 - 2026-12-23
 

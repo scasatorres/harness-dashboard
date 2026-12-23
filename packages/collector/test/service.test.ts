@@ -43,7 +43,7 @@ beforeEach(async () => {
 afterEach(() => home.cleanup())
 
 describe('service', () => {
-  it('writes an agent that sends every minute, without the token', async () => {
+  it('writes an agent that sends every 15 minutes, without the token', async () => {
     await installService(options({ HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN }))
     const plist = await readFile(plistPath(), 'utf8')
     expect(plist).toContain('<key>StartInterval</key><integer>900</integer>')

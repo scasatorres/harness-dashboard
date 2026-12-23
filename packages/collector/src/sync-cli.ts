@@ -19,7 +19,7 @@ try {
   })
   const result = await sync(config, target, { all: process.argv.includes('--all') })
   const sent = result.sessions + result.quota + Number(result.catalog)
-  // The service runs every minute: silence keeps its log short.
+  // The service runs on its own: silence keeps its log short.
   if (!(process.argv.includes('--quiet') && sent === 0)) {
     console.log(
       sent === 0 && result.rejected === 0

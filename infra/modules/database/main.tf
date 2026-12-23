@@ -39,6 +39,11 @@ resource "neon_project" "this" {
     autoscaling_limit_min_cu = 0.25
     autoscaling_limit_max_cu = 0.25
   }
+
+  # Replacing the project would delete the database: stop the plan instead.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Read on each run and never stored: it holds the password.

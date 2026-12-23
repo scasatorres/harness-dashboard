@@ -1,3 +1,4 @@
+import { windowAt } from '../src/lib/quota'
 // @vitest-environment happy-dom
 import type { QuotaWindowState } from '@harness-dashboard/shared'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -33,6 +34,30 @@ describe('quota window', () => {
     expect(text).toContain('42')
     expect(text).toContain('libre')
     expect(text).toContain('vas holgado')
+  })
+})
+
+describe('windowAt', () => {
+  const current = {
+    status: 'current' as const,
+    usedPercentage: 42,
+    freePercentage: 58,
+    resetsAt: 1000,
+    readAt: 100,
+    windowSeconds: 800,
+    elapsedPercentage: 25,
+  }
+
+  it('moves the elapsed part on, and shows the reset once it has passed', () => {
+    expect(windowAt(current, 600)).toMatchObject({ status: 'current', elapsedPercentage: 50 })
+    expect(windowAt(current, 1000)).toEqual({
+      status: 'reset',
+      lastUsedPercentage: 42,
+      resetAt: 1000,
+      readAt: 100,
+      windowSeconds: 800,
+    })
+    expect(windowAt({ status: 'none' }, 600)).toEqual({ status: 'none' })
   })
 })
 
@@ -105,12 +130,16 @@ describe('useResource', () => {
       refreshNow()
       await flushPromises()
       expect(fetch).toHaveBeenCalledTimes(4)
+      window.dispatchEvent(new Event('online'))
+      await flushPromises()
+      expect(fetch).toHaveBeenCalledTimes(5)
 
       wrapper.unmount()
+      window.dispatchEvent(new Event('online'))
       show('visible')
       refreshNow()
       await vi.advanceTimersByTimeAsync(CLOUD_REFRESH_MS)
-      expect(fetch).toHaveBeenCalledTimes(4)
+      expect(fetch).toHaveBeenCalledTimes(5)
     } finally {
       session.clientId = ''
       state.mockRestore()

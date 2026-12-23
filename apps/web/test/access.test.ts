@@ -110,6 +110,17 @@ describe('access to the deployed copy', () => {
     again.app.unmount()
   })
 
+  it('asks for the data again on «Actualizar»', async () => {
+    signedIn = true
+    const { app } = await open()
+    const asked = () => requests.filter((r) => r === 'GET /api/meta').length
+    const before = asked()
+    await app.findAll('button.link').find((b) => b.text() === 'Actualizar')!.trigger('click')
+    await settle()
+    expect(asked()).toBe(before + 1)
+    app.unmount()
+  })
+
   it('says that signing out failed and stays in', async () => {
     signedIn = true
     answer = (method) => (method === 'DELETE' ? json({}, 500) : undefined)
