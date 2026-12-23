@@ -28,7 +28,7 @@ jobs:
         env:
           # The store and cloud tests use this server instead of the in-process one.
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
   terraform:
     runs-on: ubuntu-latest

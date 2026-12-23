@@ -2,6 +2,7 @@
 import UnattributedNote from '../components/UnattributedNote.vue'
 import type { AgentRow, AgentsResponse, SkillShare, TokenCounts } from '@harness-dashboard/shared'
 import { computed, ref } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import ContextNotes from '../components/ContextNotes.vue'
 import CostNote from '../components/CostNote.vue'
 import EmptyFiltered from '../components/EmptyFiltered.vue'
@@ -84,13 +85,16 @@ const lines = computed(() =>
       <section aria-labelledby="detail-title">
         <div class="sh">
           <h2 id="detail-title">Detalle de tokens</h2>
-          <label>
-            Ordenar por
-            <select v-model="sort">
-              <option value="cost">Coste</option>
-              <option value="launches">Lanzamientos</option>
-              <option value="name">Nombre</option>
-            </select>
+          <label class="field">
+            <span>Ordenar por</span>
+            <span class="select">
+              <select v-model="sort">
+                <option value="cost">Coste</option>
+                <option value="launches">Lanzamientos</option>
+                <option value="name">Nombre</option>
+              </select>
+              <AppIcon name="chevron" />
+            </span>
           </label>
         </div>
         <p v-if="data.unpricedModels.length" class="note">

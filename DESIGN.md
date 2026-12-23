@@ -1,12 +1,12 @@
 # Diseño
 
-Maqueta de referencia: `docs/design/dashboard-v1/index.html` (datos inventados). Ante una duda de detalle, manda su `app.css`.
+Maqueta de referencia: `docs/design/dashboard-v1/index.html` (datos inventados). Ante una duda de detalle, manda su `app.css`. Para la cabecera, el menú de usuario, los desplegables, los separadores y el paso del cursor manda `docs/design/header-and-figures/nuevo.css`. Las maquetas se guardan en el vault y no se versionan.
 
 ## Dirección
 «Ventanas»: panel cálido, claro y legible, inspirado en claude.ai, sin logotipos ni marca de Anthropic o Claude. Lo memorable es la regla de cuota; lo demás, sobrio.
 
 ## Color
-Variables del tema de Tailwind. Sigue al sistema; el botón «Tema» recorre sistema, claro y oscuro y recuerda la elección.
+Variables del tema de Tailwind. Sigue al sistema; en el menú de usuario se elige sistema, claro u oscuro y la elección se recuerda.
 
 | Token | Claro | Oscuro | Uso |
 | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Variables del tema de Tailwind. Sigue al sistema; el botón «Tema» recorre sis
 | `none` | `#736a5e` | `#a49c90` | modelo sin precio |
 | `ok` | `#46663a` | `#9cc08a` | skill usada |
 | `warn-bg` | `#f3e6c6` | `#3a3020` | avisos |
+| `hover` | `ink` al 7 % | `ink` al 7 % | paso del cursor |
 | `k0` | `#c4755a` | `#f3c5ae` | tokens de entrada |
 | `k1` | `#a3462a` | `#e58e69` | escritura de caché |
 | `k2` | `#6d2f1c` | `#a9674e` | lectura de caché |
@@ -56,9 +57,15 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 - Objetivos táctiles de 44 px o más. Foco visible: contorno `accent` de 3 px.
 
 ## Componentes
-- **Navegación:** Resumen, Agentes, Skills, Sesiones. Arriba; en móvil, barra inferior fija. Sin secciones futuras.
-- **Última sincronización** (solo en la copia en la nube): una nota `muted` sobre el contenido, en todas las pantallas; «todavía ninguna» antes del primer envío. Allí el informe de una sesión se sustituye por una línea que dice que solo se ve en el panel local.
-- **Acceso** (solo en la nube): columna de 26rem sin marco, botón de Google sin reestilar y ningún dato antes de entrar. «Cerrar sesión» va en la fila de la última sincronización.
+- **Cabecera:** una sola fila con la marca, las secciones, el botón de actualizar y el menú de usuario. En móvil, arriba quedan marca, actualizar y menú.
+- **Navegación:** Resumen, Agentes, Skills, Sesiones, cada una con su icono (SVG en línea, sin librería). En la cabecera; en móvil, barra inferior fija con el icono sobre el nombre. Entre 760 y 999 px van sin icono. Sin secciones futuras.
+- **Botón de actualizar:** vuelve a pedir los datos y muestra la hora del último: «Sincronización» en la copia en la nube (el último envío) y «Recogida» en el panel local; «todavía ninguna» si no la hay. Gira mientras responde. No aparece en el acceso ni cuando no se puede conectar. En el panel local solo relee: la recogida es automática.
+- **Menú de usuario:** icono de persona que abre un `popover` nativo (se cierra con Escape o pulsando fuera). Tema como tres opciones (sistema, claro, oscuro) y «Cerrar sesión», solo en la copia en la nube y ya dentro. Si cerrar falla, el menú se cierra, el foco vuelve a su botón y bajo la cabecera queda un aviso con «Volver a intentarlo».
+- **Desplegable:** sin la flecha del navegador; flecha propia dentro del borde, con su hueco reservado, y puntos suspensivos si el texto no cabe.
+- **Paso del cursor:** lo que se pulsa como control se tiñe con `hover`; los enlaces engrosan el subrayado; en tablas y rankings solo ayuda a leer la fila.
+- **Separadores:** una línea `line` entre secciones seguidas.
+- En la copia en la nube, el informe de una sesión se sustituye por una línea que dice que solo se ve en el panel local.
+- **Acceso** (solo en la nube): columna de 26rem sin marco, botón de Google sin reestilar y ningún dato antes de entrar. En la cabecera, solo la marca y el menú con el tema.
 - **Filtros** (periodo 7 días por defecto, 30 días, todo; proyecto; interruptor «Incluir pruebas»): en móvil, plegados con su resumen. Debajo se dice cuánto se oculta de pruebas.
 - **Regla de cuota:** barra de 22 px con marcas cada 10 % y línea «ahora» (tiempo transcurrido), con % usado, % libre, reinicio y hora de la lectura. No depende de los filtros.
   - Ritmo (usado menos transcurrido): más de 5 puntos, «vas por encima del ritmo»; menos de -5, «vas holgado»; entre medias, «vas al ritmo».

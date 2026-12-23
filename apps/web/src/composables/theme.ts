@@ -3,13 +3,16 @@ import { ref } from 'vue'
 export type Theme = 'system' | 'light' | 'dark'
 
 const KEY = 'hd-theme'
-const ORDER: Theme[] = ['system', 'light', 'dark']
-export const THEME_LABEL: Record<Theme, string> = { system: 'sistema', light: 'claro', dark: 'oscuro' }
+export const THEMES: { value: Theme; label: string }[] = [
+  { value: 'system', label: 'Sistema' },
+  { value: 'light', label: 'Claro' },
+  { value: 'dark', label: 'Oscuro' },
+]
 
 function stored(): Theme {
   try {
     const value = localStorage.getItem(KEY)
-    return ORDER.find((t) => t === value) ?? 'system'
+    return THEMES.find((t) => t.value === value)?.value ?? 'system'
   } catch {
     return 'system'
   }
@@ -22,8 +25,8 @@ export function applyTheme(value: Theme): void {
   else document.documentElement.dataset.theme = value
 }
 
-export function cycleTheme(): void {
-  theme.value = ORDER[(ORDER.indexOf(theme.value) + 1) % ORDER.length]!
+export function setTheme(value: Theme): void {
+  theme.value = value
   applyTheme(theme.value)
   try {
     localStorage.setItem(KEY, theme.value)

@@ -2,9 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AccessScreen from './components/AccessScreen.vue'
+import AppIcon from './components/AppIcon.vue'
 import PanelMain from './components/PanelMain.vue'
+import UserMenu from './components/UserMenu.vue'
 import { checkSession, session } from './composables/session'
-import { THEME_LABEL, cycleTheme, theme } from './composables/theme'
 import { SECTIONS } from './router'
 
 const route = useRoute()
@@ -45,11 +46,15 @@ watch(
       <nav v-if="signedIn || session.status === 'unreachable'" aria-label="Secciones">
         <RouterLink v-for="item in SECTIONS" :key="item.path" v-slot="{ href, navigate }" :to="item.path" custom>
           <a :href="href" :aria-current="route.meta.section === item.path ? 'page' : undefined" @click="navigate">
-            {{ item.title }}
+            <AppIcon :name="item.name" />
+            <span>{{ item.title }}</span>
           </a>
         </RouterLink>
       </nav>
-      <button type="button" class="theme" @click="cycleTheme">Tema: {{ THEME_LABEL[theme] }}</button>
+      <!-- Once in, PanelMain fills this: the data and the session are its own. -->
+      <div id="header-tools" class="tools">
+        <UserMenu v-if="!signedIn" />
+      </div>
     </div>
   </header>
   <main id="main" ref="main" class="wrap" tabindex="-1">

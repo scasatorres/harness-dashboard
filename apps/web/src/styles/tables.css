@@ -138,4 +138,14 @@
       min-width: 0;
     }
   }
+  /* A reading aid, not a control. */
+  @media (hover:hover) {
+    table.data tbody tr:hover {
+      background: var(--hover);
+    }
+    details.astable summary:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
+  }
 }
