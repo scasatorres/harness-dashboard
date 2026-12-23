@@ -71,6 +71,19 @@ export function formatDay(day: string, now = new Date()): string {
   return `${date.getDate()} ${month}${year}`
 }
 
+/** "del 16 al 22 dic", or "del 28 nov al 4 dic" across months. */
+export function formatRange(from: string, to: string, now = new Date()): string {
+  const part = (day: string) => {
+    const date = dayDate(day)
+    const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`
+    return { day: date.getDate(), month: `${MONTH.format(date).replace('.', '')}${year}` }
+  }
+  const start = part(from)
+  const end = part(to)
+  const startMonth = start.month === end.month ? '' : ` ${start.month}`
+  return `del ${start.day}${startMonth} al ${end.day} ${end.month}`
+}
+
 export function formatDateTime(iso: string | null, now = new Date()): string {
   if (!iso) return 'sin fecha'
   const date = new Date(iso)

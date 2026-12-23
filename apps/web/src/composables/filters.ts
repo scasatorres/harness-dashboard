@@ -1,6 +1,6 @@
 import type { Filters } from '@harness-dashboard/shared'
 import { reactive, watch } from 'vue'
-import { START_LOCATION, useRouter, type LocationQuery } from 'vue-router'
+import { NavigationFailureType, START_LOCATION, isNavigationFailure, useRouter, type LocationQuery } from 'vue-router'
 
 export const DEFAULT_FILTERS: Filters = { period: '7d', project: null, includeTests: false }
 
@@ -38,9 +38,31 @@ export const withCurrentFilters = (path: string) => ({ path, query: filtersQuery
 export function useFiltersInUrl(): void {
   const router = useRouter()
   let read = false
+  // Replacing the entry would cancel a navigation on its way, such as to a screen still being downloaded.
+  let pending = false
+  let latest = ''
+
+  router.beforeEach((to) => {
+    pending = true
+    latest = to.fullPath
+  })
+  router.afterEach((_to, _from, failure) => {
+    // A cancelled one was replaced by another, still on its way.
+    if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    pending = false
+    write()
+  })
+  // A navigation that throws, such as a screen that cannot be downloaded, never reaches `afterEach`.
+  router.onError((error, to) => {
+    // The router only reports errors nobody listens for.
+    console.error(error)
+    if (to.fullPath !== latest) return
+    pending = false
+    write()
+  })
 
   function write() {
-    if (!read) return
+    if (!read || pending) return
     const { path, query, hash } = router.currentRoute.value
     const wanted = filtersQuery(filters)
     const keys = Object.keys(wanted)

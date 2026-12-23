@@ -21,14 +21,14 @@ test.describe('API figures agree across screens', () => {
 
 test('period, project and tests filters change figures and lists, and are kept between screens', async ({ page }) => {
   const nav = (name: string) => page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name }).click()
-  const total = page.getByRole('region', { name: 'Coste equivalente por día' })
+  const total = page.getByRole('region', { name: /^Cifras clave/ }).locator('dl > div').first()
   await page.goto('/')
   await expect(page.getByRole('radio', { name: '7 días' })).toBeChecked()
-  await expect(total).toContainText(/50,00\sUS\$ en 7 días/)
+  await expect(total).toContainText(/Coste equivalente en 7 días\s*50,00\sUS\$/)
   await expect(page.getByText(/Ocultas 1 sesión de prueba: 2,50\sUS\$/)).toBeVisible()
 
   await page.getByRole('radio', { name: '30 días' }).check()
-  await expect(total).toContainText(/52,50\sUS\$ en 30 días/)
+  await expect(total).toContainText(/Coste equivalente en 30 días\s*52,50\sUS\$/)
   await nav('Agentes')
   await expect(page.getByRole('region', { name: 'Quién se lleva el coste' })).toContainText(/52,50\sUS\$/)
   await nav('Sesiones')
@@ -37,7 +37,7 @@ test('period, project and tests filters change figures and lists, and are kept b
 
   await nav('Resumen')
   await page.getByRole('combobox', { name: 'Proyecto' }).selectOption('otro')
-  await expect(total).toContainText(/2,50\sUS\$ en 30 días/)
+  await expect(total).toContainText(/Coste equivalente en 30 días\s*2,50\sUS\$/)
   await nav('Sesiones')
   await expect(page.getByRole('link', { name: /alfa/ })).toHaveCount(0)
   await expect(page.getByRole('link', { name: /veinte días/ })).toBeVisible()
@@ -47,7 +47,7 @@ test('period, project and tests filters change figures and lists, and are kept b
   await expect(page.getByRole('switch', { name: 'Incluir pruebas' })).toBeChecked()
   await expect(page.getByRole('link', { name: /de prueba/ })).toBeVisible()
   await nav('Resumen')
-  await expect(total).toContainText(/55,00\sUS\$ en 30 días/)
+  await expect(total).toContainText(/Coste equivalente en 30 días\s*55,00\sUS\$/)
 })
 
 test('an empty filter result says so and offers a way out', async ({ page }) => {
@@ -73,7 +73,7 @@ test('unpriced model is named "sin precio", never 0', async ({ page }) => {
 
 test('regression: the unpriced notice does not say "sin precio" twice', async ({ page }) => {
   await page.goto('/')
-  const region = page.getByRole('region', { name: 'Coste equivalente por día' })
+  const region = page.getByRole('region', { name: /^Cifras clave/ })
   await expect(region).toContainText('El total no incluye')
   await expect(region).not.toContainText('(sin precio) sin precio')
 })
@@ -82,7 +82,8 @@ test('unassigned cost is only a note next to the total, and cost is labelled as 
   const note = /(De este total|Del coste del periodo), 41,25\sUS\$ no los asigna Claude Code a ningún agente/
   await page.goto('/')
   const daily = page.getByRole('region', { name: 'Coste equivalente por día' })
-  await expect(daily.getByText(note)).toBeVisible()
+  await expect(page.getByRole('region', { name: /^Cifras clave/ }).getByText(note)).toBeVisible()
+  await expect(daily.getByText('El gráfico y su tabla muestran solo lo asignado.')).toBeVisible()
   await expect(daily.getByRole('button', { name: /8,75\sUS\$\. Opus/ })).toBeVisible()
   await daily.getByText('Ver como tabla').click()
   await expect(daily.getByRole('table')).toContainText('Total')
@@ -129,8 +130,8 @@ test('data refreshes every 60 s without losing filters', async ({ page, server }
   await page.clock.install()
   await page.goto('/')
   await page.getByRole('radio', { name: '30 días' }).check()
-  const total = page.getByRole('region', { name: 'Coste equivalente por día' })
-  await expect(total).toContainText(/52,50\sUS\$/)
+  const total = page.getByRole('region', { name: /^Cifras clave/ }).locator('dl > div').first().locator('.v')
+  await expect(total).toHaveText(/52,50\sUS\$/)
 
   const source = join(server.home, 'data/sessions')
   const file = readdirSync(source).find((f) => readFileSync(join(source, f), 'utf8').includes('veinte'))!
@@ -139,7 +140,7 @@ test('data refreshes every 60 s without losing filters', async ({ page, server }
   setQuota(server.home, [33, 3600])
   try {
     await page.clock.fastForward(61_000)
-    await expect(total).toContainText(/55,00\sUS\$/)
+    await expect(total).toHaveText(/55,00\sUS\$/)
     await expect(page.getByRole('article').first()).toContainText(/33\s% usado/)
     await expect(page.getByRole('radio', { name: '30 días' })).toBeChecked()
   } finally {

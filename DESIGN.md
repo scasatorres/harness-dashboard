@@ -1,6 +1,6 @@
 # Diseño
 
-Maqueta de referencia: `docs/design/dashboard-v1/index.html` (datos inventados). Ante una duda de detalle, manda su `app.css`. Para la cabecera, el menú de usuario, los desplegables, los separadores y el paso del cursor manda `docs/design/header-and-figures/nuevo.css`. Las maquetas se guardan en el vault y no se versionan.
+Maqueta de referencia: `docs/design/dashboard-v1/index.html` (datos inventados). Ante una duda de detalle, manda su `app.css`. Para la cabecera, el menú de usuario, los desplegables, los separadores, el paso del cursor y las cifras clave manda `docs/design/header-and-figures/nuevo.css`. Las maquetas se guardan en el vault y no se versionan.
 
 ## Dirección
 «Ventanas»: panel cálido, claro y legible, inspirado en claude.ai, sin logotipos ni marca de Anthropic o Claude. Lo memorable es la regla de cuota; lo demás, sobrio.
@@ -42,6 +42,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 | Cifra de cuota | 3.75 |
 | h1 | 2.25 (móvil 1.9) |
 | Total destacado | 2 |
+| Cifras clave | 2 (la primera, 2.75); entre 760 y 999 px, 1.5 y 2 |
 | h2 | 1.5 |
 | h3, entradilla | 1.2 |
 | Texto | 1, interlineado 1.55 (informe 1.65) |
@@ -71,15 +72,22 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
   - Ritmo (usado menos transcurrido): más de 5 puntos, «vas por encima del ritmo»; menos de -5, «vas holgado»; entre medias, «vas al ritmo».
   - Sin ninguna lectura: barra rayada y «Sin lectura todavía».
   - Reiniciada: barra rayada y «Sin lectura desde el reinicio», con la última lectura anterior. Nunca 0 %.
+- **Cifras clave** (arriba de Resumen, tras los filtros): franja abierta entre dos líneas, sin tarjetas, con coste equivalente, sesiones con actividad, coste medio por sesión y uso de caché (lectura de caché sobre toda la entrada: sin caché, escrita y leída). En móvil, las dos primeras a lo ancho y las otras dos en pareja; desde 760 px, cuatro columnas. Incluyen hoy y siguen los filtros. Con tokens sin precio no hay coste medio y se dice por qué. Debajo, por este orden: avisos (sin precio, pocos días, coste no asignado), nota de la comparación y nota del precio de lista.
+- **Comparación** (solo coste y sesiones): los últimos 7 o 30 días cerrados, hasta ayer, frente a los 7 o 30 anteriores, y se dan las fechas. Flecha, signo y texto, en `ink`: gastar más no se pinta como error. Si no hay cambio, «Igual que…». Cuando no se puede, se dice por qué y nunca se muestra 0 %:
+  - ambas: en «Todo», o si los datos no cubren todo el periodo anterior (14 o 60 días cerrados);
+  - coste: el periodo anterior costó 0, o alguno de los dos tiene tokens sin precio (las sesiones se siguen comparando);
+  - sesiones: el periodo anterior no tuvo ninguna.
 - **Gráfico diario:** barras apiladas por modelo (ECharts), desglose al pulsar o enfocar y «Ver como tabla».
 - **Ranking:** nombre, coste, % y barra. El % es sobre el coste asignado a agentes y suma 100.
 - **Agente genérico** (`general-purpose`): se desglosa por skill («Revisión de seguridad», «Investigación», el nombre de otra skill, «Sin skill» o «Skill desconocida»), sangrado y en `muted` bajo su fila; en el detalle de sesión, la skill va bajo el nombre.
-- **Coste no asignado** (lo que Claude Code cuenta y no asigna a ningún agente): nunca es fila, barra ni columna. Los totales lo incluyen y, solo si es mayor que 0, una línea bajo el total dice cuánto es. El gráfico diario y su tabla muestran solo lo asignado.
+- **Coste no asignado** (lo que Claude Code cuenta y no asigna a ningún agente): nunca es fila, barra ni columna. Los totales lo incluyen y, solo si es mayor que 0, una línea bajo el total dice cuánto es (en Resumen, bajo las cifras clave). El gráfico diario y su tabla muestran solo lo asignado, y en Resumen lo dice una línea bajo el gráfico.
 - **Tablas:** en móvil, cada fila pasa a bloque con sus etiquetas. La sesión principal es una fila más, sin lanzamientos.
 - **Skills:** obligatorias aparte. Estados: «Usada en 30 días», «Candidata a revisar» (30 días sin uso), «No se puede saber» (sin usos y precargada por un agente, que se indica) y «Datos insuficientes» (menos de 30 días de datos). El estado mira todos los proyectos, con cualquier filtro.
 - **Sesiones:** lista con búsqueda y detalle (métricas, agentes, skills, informe). Título e informe se muestran tal cual, en local. Nunca mensajes ni código de los registros.
 - **Coste:** se llama «coste equivalente» y dice que es precio de lista de la API, no lo pagado ni el % de cuota. Un modelo «sin precio» queda fuera de totales y porcentajes, y se avisa.
 - **Estados comunes:** cargando (esqueleto y texto), error (con «Reintentar»), filtro sin resultados (con acción para salir), líneas ilegibles omitidas (aviso), sin vault y sesión sin informe.
+
+En la copia en la nube, si el último envío es anterior al último día comparado, una nota bajo las fechas avisa de que esos días pueden faltar.
 
 ## Datos
 Los datos de quien usa el panel se quedan en su equipo o en su vault y, si despliega su copia, en su base de datos (nunca informes, mensajes ni rutas); nunca en el repositorio. Maquetas, pruebas y ejemplos usan datos inventados.
