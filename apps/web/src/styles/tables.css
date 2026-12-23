@@ -1,0 +1,141 @@
+@layer components {
+  details.astable summary {
+    min-height: 44px;
+    cursor: pointer;
+    padding-top: .6rem;
+    color: var(--accent);
+  }
+  .scroll {
+    overflow-x: auto;
+  }
+  .skill-row th {
+    padding-left: 1rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .unpriced-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    justify-content: space-between;
+    max-width: none;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .925rem;
+  }
+  th,td {
+    text-align: left;
+    padding: .7rem .5rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  thead th {
+    font-weight: 600;
+    font-size: .825rem;
+    color: var(--muted);
+    vertical-align: bottom;
+  }
+  .n {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .strong {
+    font-weight: 650;
+  }
+  tbody th {
+    font-weight: 600;
+  }
+  th small {
+    display: block;
+    font-weight: 400;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+  .plain th,.plain td {
+    white-space: nowrap;
+    text-align: right;
+  }
+  .plain tr>:first-child {
+    text-align: left;
+  }
+  .comp {
+    display: flex;
+    gap: 1px;
+    height: 6px;
+    margin-top: .4rem;
+    min-width: 7rem;
+  }
+  .comp i {
+    min-width: 2px;
+  }
+  .k0 {
+    background: var(--k0);
+  }
+  .k1 {
+    background: var(--k1);
+  }
+  .k2 {
+    background: var(--k2);
+  }
+  .k3 {
+    background: var(--k3);
+  }
+  @media (max-width:759px) {
+    table.data,table.data tbody,table.data tfoot,table.data tr:not([hidden]) {
+      display: block;
+    }
+    table.data thead {
+      display: none;
+    }
+    table.data tr {
+      border-bottom: 1px solid var(--line);
+      padding: .9rem 0;
+    }
+    table.data th {
+      display: block;
+      border: 0;
+      padding: 0 0 .35rem;
+      font-size: 1.05rem;
+    }
+    table.data td {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      border: 0;
+      padding: .15rem 0;
+      text-align: right;
+    }
+    table.data td:before {
+      content: attr(data-l);
+      color: var(--muted);
+      font-weight: 400;
+      text-align: left;
+    }
+    table.data td.mods {
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    table.data td.mods:before {
+      margin-right: auto;
+    }
+    table.data td.empty-cell {
+      display: none;
+    }
+  }
+  @media (max-width:1100px) and (min-width:760px) {
+    .agents {
+      font-size: .8rem;
+    }
+    .agents th,.agents td {
+      padding: .5rem .25rem;
+    }
+    .agents .model {
+      display: flex;
+    }
+    .comp {
+      min-width: 0;
+    }
+  }
+}
