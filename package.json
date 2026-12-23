@@ -1,6 +1,6 @@
 {
   "name": "harness-dashboard",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,6 +17,7 @@
     "start": "tsx apps/api/src/start.ts",
     "dev:web": "vite apps/web",
     "collect": "tsx packages/collector/src/cli.ts",
+    "deploy": "node -e \"require('node:fs').existsSync('.vercel/project.json') || (console.error('Carpeta sin enlazar: ejecuta npx vercel@69.8.0 link y elige el proyecto de Terraform.'), process.exit(1))\" && npx --yes vercel@69.8.0 deploy --prod",
     "sync": "tsx packages/collector/src/sync-cli.ts",
     "service:install": "tsx packages/collector/src/service-cli.ts install",
     "service:uninstall": "tsx packages/collector/src/service-cli.ts uninstall",

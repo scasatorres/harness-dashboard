@@ -105,8 +105,35 @@ npm run service:install   # recoge y envía cada 15 minutos, también tras reini
 
 El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashboard.sync.plist`). Su registro, `service.log`, está en la carpeta de datos. El token no se copia al agente: se lee del archivo en cada envío. Repite `service:install` si mueves el repositorio, cambias de versión de Node o cambias la dirección. Para quitarlo, `npm run service:uninstall`.
 
+## Publicar al fusionar
+
+GitHub Actions puede publicar cada cambio de `main` cuando pasan las comprobaciones. No aplica Terraform: los cambios de `infra/` siguen siendo con el asistente.
+
+1. En Vercel, «Tokens», crea uno solo para esto, limitado a tu equipo y con caducidad.
+2. En el repositorio, guarda el token (lo pide sin mostrarlo) y los dos identificadores, que no son secretos. Están en `.vercel/project.json`, que crean el asistente y `npx vercel@69.8.0 link`:
+
+```sh
+gh secret set VERCEL_TOKEN
+gh variable set VERCEL_PROJECT_ID --body "$(jq -r .projectId .vercel/project.json)"
+gh variable set VERCEL_ORG_ID --body "$(jq -r .orgId .vercel/project.json)"
+```
+
+Sin la variable `VERCEL_PROJECT_ID` no se publica nada. El token controla tu equipo de Vercel: quien pueda cambiar el CI de `main` podría usarlo. Para dejar de publicar, borra la variable (`gh variable delete VERCEL_PROJECT_ID`) y el token en Vercel. Si una publicación sale mal, vuelve a la anterior desde el panel de Vercel.
+
+## Publicar desde la consola
+
+Siempre disponible, con o sin CI, y sin claves: usa tu sesión de Vercel. Hace falta que la carpeta esté enlazada (`.vercel/project.json`): la enlaza el asistente, o `npx vercel@69.8.0 link` eligiendo el proyecto que creó Terraform. Sin enlace, `npm run deploy` se detiene. Publica lo que haya en la carpeta, también lo que no esté en un commit.
+
+```sh
+git switch main && git pull && npm ci
+npm run typecheck && npm test
+npm run deploy
+```
+
+Los minutos de GitHub Actions son limitados. Para no gastarlos en publicar, borra la variable `VERCEL_PROJECT_ID` y publica así. Si se agotan del todo, tampoco corren las comprobaciones de los PR: pasa antes `npm run typecheck`, `npm test` y `npm run test:e2e` en tu equipo.
+
 ## Después
 
-- Actualizar: primero despliega (`npx vercel@69.8.0 deploy --prod`) y luego actualiza tu Mac.
+- Actualizar: primero se despliega (al fusionar, o con `npx vercel@69.8.0 deploy --prod`) y luego actualizas tu Mac.
 - Neon duerme la base a los 5 minutos sin uso y el plan gratuito cuenta el tiempo despierta. Por eso se envía cada 15 minutos, la base tiene 0,25 CU fijos y la web solo consulta al abrirla, al volver a ella, con «Actualizar» y cada 15 minutos mientras está visible. Para enviar al momento: `npm run sync`.
 - Cambiar de proveedor: el `Dockerfile` sirve en cualquier sitio con un Postgres; en Terraform hay que escribir de nuevo `infra/modules/`.

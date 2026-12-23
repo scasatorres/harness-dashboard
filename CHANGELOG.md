@@ -2,6 +2,17 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.7.0 - 2026-12-23
+
+### Novedades
+
+- Al fusionar en `main`, GitHub Actions publica la web en Vercel si pasan las comprobaciones. La infraestructura y tu Mac se siguen actualizando a mano.
+- `npm run deploy` publica desde la consola, con o sin CI.
+
+### Qué tienes que hacer
+
+- Guarda en el repositorio el secreto `VERCEL_TOKEN` y las variables `VERCEL_PROJECT_ID` y `VERCEL_ORG_ID`, como explica «Publicar al fusionar» en `docs/puesta-en-marcha.md`. Sin las variables no se publica nada.
+
 ## 0.6.0 - 2026-12-23
 
 ### Cambios

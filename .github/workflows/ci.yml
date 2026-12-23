@@ -92,3 +92,50 @@ jobs:
       - name: Container log
         if: failure()
         run: docker logs app
+  # Publishes what was merged, once everything above passes. Infrastructure is not
+  # touched: Terraform runs on the owner's machine.
+  deploy:
+    needs: [test, terraform, image]
+    # The variables say which Vercel project: without them, as in a fork, nothing is published.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    # One at a time, and never cut short: a later merge waits for this one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # Pinned by commit: this job holds a token.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      # An older run that ends late, or is run again, must not replace a newer one.
+      - name: Is this still the tip of main?
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on: the run of $tip publishes."
+          fi
+      # Installed before any step holds the token.
+      - name: Install the Vercel CLI
+        if: steps.tip.outputs.current == 'true'
+        run: npm install --global vercel@69.8.0
+      - name: Deploy to Vercel
+        if: steps.tip.outputs.current == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Missing the VERCEL_TOKEN secret of the repository."
+            exit 1
+          fi
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN"
