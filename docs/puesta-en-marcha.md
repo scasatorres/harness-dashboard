@@ -1,0 +1,93 @@
+# Puesta en marcha de tu copia en la nube
+
+Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras con tu cuenta de Google y tu Mac envía cada minuto lo que cambia. Las dos cuentas tienen plan gratuito (Vercel Hobby es solo para uso no comercial); comprueba sus límites al crearlas.
+
+**Las claves no se pegan en un chat ni se guardan en el repositorio.** Se escriben en la terminal y viven en variables de entorno de esa sesión.
+
+## 1. Requisitos
+
+- Node 22.12 o posterior, `jq` y este repositorio con `npm ci` hecho.
+- Terraform 1.11 o posterior (`brew install hashicorp/tap/terraform`).
+- Cuentas en [Vercel](https://vercel.com), [Neon](https://neon.com) y Google.
+
+Elige el nombre del proyecto: la dirección será `https://<nombre>.vercel.app` (o un dominio tuyo). Los nombres de `vercel.app` son únicos, así que usa uno poco común.
+
+## 2. Cliente OAuth de Google (a mano)
+
+En [Google Cloud Console](https://console.cloud.google.com/), con un proyecto creado:
+
+1. «Google Auth Platform»: configura la pantalla de consentimiento (público externo) y añade tu correo como usuario de prueba.
+2. «Clients» → «Create client» → tipo «Web application».
+3. En «Authorized JavaScript origins», la dirección de tu panel, sin barra final. No hacen falta URI de redirección.
+4. Apunta el «Client ID». No es secreto; el «client secret» no se usa.
+
+## 3. Claves de API
+
+- Neon: en los ajustes de tu cuenta, «API keys». Apunta también el identificador de tu organización (ajustes de la organización).
+- Vercel: en los ajustes de tu cuenta, «Tokens».
+
+En la terminal que vas a usar (`read -rs` no muestra lo que pegas ni lo guarda en el historial):
+
+```sh
+read -rs NEON_API_KEY && export NEON_API_KEY
+read -rs VERCEL_API_TOKEN && export VERCEL_API_TOKEN
+
+export TF_VAR_project_name=<nombre>
+export TF_VAR_google_client_id=<client id>
+export TF_VAR_allowed_email=<tu correo de Google>
+export TF_VAR_timezone=Europe/Madrid
+export TF_VAR_neon_org_id=<organización de Neon>
+```
+
+Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas).
+
+## 4. Infraestructura
+
+El estado de Terraform contiene secretos: se guarda fuera del repositorio y solo tu usuario puede leerlo. Pasa siempre la ruta a `init`; sin ella, el estado quedaría en `infra/`.
+
+```sh
+umask 077
+mkdir -p ~/.config/harness-dashboard/terraform
+terraform -chdir=infra init -backend-config="path=$HOME/.config/harness-dashboard/terraform/terraform.tfstate"
+terraform -chdir=infra apply
+terraform -chdir=infra plan     # no debe proponer cambios
+```
+
+Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
+
+Haz copia del archivo de estado en un sitio seguro. Si lo pierdes, hay que importar los recursos (`terraform import`).
+
+## 5. Despliegue
+
+```sh
+npx vercel link          # elige el proyecto que ha creado Terraform
+npx vercel deploy --prod
+```
+
+`.vercelignore` evita subir `.env`, `infra/` y las pruebas. Abre la dirección del panel (`terraform -chdir=infra output public_url`): pide entrar con Google y solo admite tu correo. La sesión dura 7 días.
+
+## 6. Token de envío en tu Mac
+
+```sh
+(umask 077; terraform -chdir=infra output -raw ingest_token > ~/.config/harness-dashboard/ingest-token)
+chmod 600 ~/.config/harness-dashboard/ingest-token
+```
+
+## 7. Envío y servicio automático
+
+Guarda la dirección en `.env`, en la raíz del repositorio (Git lo ignora), y prueba un envío:
+
+```sh
+echo 'HARNESS_DASHBOARD_SYNC_URL=https://<nombre>.vercel.app' >> .env
+npm run setup             # si aún no capturabas la cuota
+npm run sync
+npm run service:install   # recoge y envía cada 60 s, también tras reiniciar
+```
+
+El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashboard.sync.plist`). Su registro, `service.log`, está en la carpeta de datos. El token no se copia al agente: se lee del archivo en cada envío. Repite `service:install` si mueves el repositorio, cambias de versión de Node o cambias la dirección. Para quitarlo, `npm run service:uninstall`.
+
+## Después
+
+- Actualizar: primero despliega (`npx vercel deploy --prod`) y luego actualiza tu Mac.
+- Vigila la primera semana las horas de cómputo de Neon: un envío por minuto puede agotar las gratuitas si hay actividad casi continua.
+- Cambiar de proveedor: el `Dockerfile` sirve en cualquier sitio con un Postgres; en Terraform hay que escribir de nuevo `infra/modules/`.

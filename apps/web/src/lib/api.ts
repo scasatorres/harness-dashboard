@@ -6,8 +6,13 @@ export class ApiError extends Error {
   }
 }
 
+let unauthorized = () => {}
+/** Called when the server no longer knows who is asking. */
+export const onUnauthorized = (handler: () => void) => (unauthorized = handler)
+
 export async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000), cache: 'no-store' })
+  if (response.status === 401) unauthorized()
   if (!response.ok) throw new ApiError(response.status)
   return (await response.json()) as T
 }

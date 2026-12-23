@@ -51,7 +51,8 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
   <h1>Resumen</h1>
   <ScreenState :loaded="!!data" :error="overview.error.value ?? quota.error.value" @retry="retry" />
 
-  <QuotaPanel v-if="quota.data.value" :quota="quota.data.value" />
+  <!-- A copy that has received nothing yet has no quota to speak of. -->
+  <QuotaPanel v-if="quota.data.value && quota.data.value.syncedAt !== null" :quota="quota.data.value" />
 
   <NoData v-if="data && noSessions" />
   <template v-else-if="data">

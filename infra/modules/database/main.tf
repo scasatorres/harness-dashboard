@@ -1,0 +1,52 @@
+# Plain Postgres. Moving to another provider means writing this module again with
+# the same variables and output.
+terraform {
+  required_providers {
+    neon = {
+      source = "neondatabase/neon"
+    }
+  }
+}
+
+variable "name" {
+  type = string
+}
+
+variable "region_id" {
+  type = string
+}
+
+variable "org_id" {
+  type    = string
+  default = null
+}
+
+variable "history_retention_seconds" {
+  type = number
+}
+
+resource "neon_project" "this" {
+  name                      = var.name
+  region_id                 = var.region_id
+  org_id                    = var.org_id
+  pg_version                = 17
+  database_name             = "harness"
+  database_user             = "harness"
+  history_retention_seconds = var.history_retention_seconds
+}
+
+# Read on each run and never stored: it holds the password.
+ephemeral "neon_connection_uri" "this" {
+  project_id  = neon_project.this.id
+  branch_id   = neon_project.this.branch.id
+  endpoint_id = neon_project.this.primary_compute.id
+  database    = neon_project.this.database_name
+  role        = neon_project.this.database_user
+}
+
+output "database_url" {
+  description = "Pooled connection, as serverless functions need."
+  value       = ephemeral.neon_connection_uri.this.uri_pooler
+  sensitive   = true
+  ephemeral   = true
+}

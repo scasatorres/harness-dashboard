@@ -1,6 +1,6 @@
 {
   "name": "harness-dashboard",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,11 +12,14 @@
   ],
   "scripts": {
     "build": "vite build apps/web",
+    "build:vercel": "npm run build && tsx scripts/vercel-build.mjs",
     "prestart": "npm run build",
     "start": "tsx apps/api/src/start.ts",
     "dev:web": "vite apps/web",
     "collect": "tsx packages/collector/src/cli.ts",
     "sync": "tsx packages/collector/src/sync-cli.ts",
+    "service:install": "tsx packages/collector/src/service-cli.ts install",
+    "service:uninstall": "tsx packages/collector/src/service-cli.ts uninstall",
     "setup": "tsx packages/collector/src/setup-cli.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -29,6 +32,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@vue/test-utils": "^2.6.0",
+    "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "typescript": "^7.1.2",
     "typescript-js": "npm:typescript@~6.0",

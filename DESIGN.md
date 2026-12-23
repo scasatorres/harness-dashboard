@@ -58,6 +58,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 ## Componentes
 - **Navegación:** Resumen, Agentes, Skills, Sesiones. Arriba; en móvil, barra inferior fija. Sin secciones futuras.
 - **Última sincronización** (solo en la copia en la nube): una nota `muted` sobre el contenido, en todas las pantallas; «todavía ninguna» antes del primer envío. Allí el informe de una sesión se sustituye por una línea que dice que solo se ve en el panel local.
+- **Acceso** (solo en la nube): columna de 26rem sin marco, botón de Google sin reestilar y ningún dato antes de entrar. «Cerrar sesión» va en la fila de la última sincronización.
 - **Filtros** (periodo 7 días por defecto, 30 días, todo; proyecto; interruptor «Incluir pruebas»): en móvil, plegados con su resumen. Debajo se dice cuánto se oculta de pruebas.
 - **Regla de cuota:** barra de 22 px con marcas cada 10 % y línea «ahora» (tiempo transcurrido), con % usado, % libre, reinicio y hora de la lectura. No depende de los filtros.
   - Ritmo (usado menos transcurrido): más de 5 puntos, «vas por encima del ritmo»; menos de -5, «vas holgado»; entre medias, «vas al ritmo».

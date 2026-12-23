@@ -1,0 +1,8 @@
+.env
+.env.*
+infra
+e2e
+docs
+coverage
+test-results
+playwright-report

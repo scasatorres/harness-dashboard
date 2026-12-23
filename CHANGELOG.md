@@ -2,6 +2,20 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.5.0 - 2026-12-23
+
+### Novedades
+
+- Tu copia en la nube ya se puede consultar: entras con Google y solo admite tu cuenta. Hay «Cerrar sesión», y la web se actualiza cada 30 segundos.
+- Despliegue en Vercel con Postgres en Neon, descrito con Terraform en `infra/`.
+- En macOS, `npm run service:install` recoge y envía cada minuto; `npm run service:uninstall` lo quita.
+
+### Qué tienes que hacer
+
+- Ejecuta `npm ci`. Si usas solo el panel local, nada más: no cambia y no carga nada de Google.
+- Para tener tu copia, sigue `docs/puesta-en-marcha.md`.
+- Si ya tenías el servidor de la 0.4.0, añade `GOOGLE_CLIENT_ID`, `ALLOWED_EMAIL` y `HARNESS_DASHBOARD_SESSION_SECRET`: sin ellas no arranca.
+
 ## 0.4.0 - 2026-12-23
 
 ### Novedades

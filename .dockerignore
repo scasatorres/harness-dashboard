@@ -12,3 +12,5 @@ coverage
 **/.env.*
 **/*.log
 **/.DS_Store
+.vercel
+infra

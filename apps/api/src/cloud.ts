@@ -2,14 +2,21 @@ import type { RequestHandler } from 'express'
 import { loadConfig } from '@harness-dashboard/collector'
 import { MIN_TOKEN_LENGTH } from '@harness-dashboard/shared'
 import { createApp } from './app'
+import { createLogin, googleVerifier, type TokenVerifier } from './auth'
 import { migrate, pgDatabase } from './db'
 import { pgStore } from './pg-store'
 
 /**
- * The deployed app, from the environment: any Node host can serve it. Reads stay
- * closed unless an authenticator is given.
+ * The deployed app, from the environment: any Node host can serve it. It does not
+ * start without the variables of the Google sign-in, unless another authenticator
+ * is given.
  */
-export async function createCloudApp(env: NodeJS.ProcessEnv, webDir?: string, authenticate?: RequestHandler) {
+export async function createCloudApp(
+  env: NodeJS.ProcessEnv,
+  webDir?: string,
+  authenticate?: RequestHandler,
+  verify: TokenVerifier = googleVerifier,
+) {
   const ingestToken = env.HARNESS_DASHBOARD_INGEST_TOKEN ?? ''
   // Checked before connecting, so no database is touched by a bad setup.
   if (ingestToken.length < MIN_TOKEN_LENGTH) {
@@ -21,17 +28,25 @@ export async function createCloudApp(env: NodeJS.ProcessEnv, webDir?: string, au
   const db = pgDatabase(env.HARNESS_DASHBOARD_DATABASE_URL)
   try {
     await migrate(db)
+    const login = authenticate
+      ? undefined
+      : createLogin({
+          clientId: env.GOOGLE_CLIENT_ID ?? '',
+          allowedEmail: env.ALLOWED_EMAIL ?? '',
+          secret: env.HARNESS_DASHBOARD_SESSION_SECRET ?? '',
+          verify,
+        })
+    const store = pgStore(db)
+    const app = createApp({
+      store,
+      cloud: { store, ingestToken, login, authenticate },
+      vaultDir: null,
+      mandatorySkills: loadConfig(env).mandatorySkills,
+      webDir,
+    })
+    return { app, db }
   } catch (error) {
     await db.end()
     throw error
   }
-  const store = pgStore(db)
-  const app = createApp({
-    store,
-    cloud: { store, ingestToken, authenticate },
-    vaultDir: null,
-    mandatorySkills: loadConfig(env).mandatorySkills,
-    webDir,
-  })
-  return { app, db }
 }

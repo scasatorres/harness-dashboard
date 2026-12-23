@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express'
 import {
@@ -18,16 +18,20 @@ import {
   type Period,
   type SessionDetailResponse,
 } from '@harness-dashboard/shared'
+import type { Login } from './auth'
 import { findReports, vaultAvailable } from './reports'
 import { ingestRoute } from './ingest'
+import { securityHeaders } from './security'
 import type { CloudStore, SummaryStore } from './store'
 
 export interface CloudOptions {
   store: CloudStore
   ingestToken: string
+  /** The Google sign-in: its `/api/session` routes and the guard of every read. */
+  login?: Login
   /**
-   * Guards every read route: it must call `next` only for an allowed user. Without
-   * one, all of them answer 401. The login plugs in here.
+   * Guards every read route instead of the login's: it must call `next` only for an
+   * allowed user. Without either, all of them answer 401.
    */
   authenticate?: RequestHandler
 }
@@ -62,9 +66,14 @@ export function createApp(options: AppOptions) {
   const app = express()
   app.disable('x-powered-by')
 
+  const webDir = options.webDir ? resolve(options.webDir) : null
+  const indexFile = webDir ? join(webDir, 'index.html') : null
+  const hasWeb = !!indexFile && existsSync(indexFile)
+
   if (cloud) {
+    const headers = securityHeaders(hasWeb ? readFileSync(indexFile, 'utf8') : '')
     app.use((_req, res, next) => {
-      res.setHeader('X-Content-Type-Options', 'nosniff')
+      res.set(headers)
       next()
     })
     app.use('/api', (_req, res, next) => {
@@ -73,7 +82,9 @@ export function createApp(options: AppOptions) {
     })
     // Its own token, so it goes before the user's authentication.
     app.post('/api/ingest', ...ingestRoute(cloud.store, cloud.ingestToken))
-    app.use('/api', cloud.authenticate ?? denyAll)
+    // Signing in and out is open to anyone; everything after it is not.
+    if (cloud.login) app.use('/api', cloud.login.routes)
+    app.use('/api', cloud.authenticate ?? cloud.login?.authenticate ?? denyAll)
   } else {
     // Only answer requests addressed to this machine, against DNS rebinding.
     app.use((req, res, next) => {
@@ -91,6 +102,12 @@ export function createApp(options: AppOptions) {
     res.json(cloud ? { ...body, syncedAt: await cloud.store.syncedAt() } : body)
   }
 
+  // Tells the web page that there is nothing to sign in to.
+  if (!cloud) {
+    app.get('/api/session', (_req, res) => {
+      res.json({ mode: 'local' })
+    })
+  }
   app.get('/api/meta', async (_req, res) => {
     const sessions = await store.list()
     const real = realSessions(sessions)
@@ -140,12 +157,11 @@ export function createApp(options: AppOptions) {
     res.status(404).json({ error: 'not-found' })
   })
 
-  const webDir = options.webDir ? resolve(options.webDir) : null
-  if (webDir && existsSync(join(webDir, 'index.html'))) {
-    app.use(express.static(webDir))
+  if (hasWeb) {
+    app.use(express.static(webDir!))
     // Client-side routes of the single page app.
     app.get('/{*path}', (_req, res) => {
-      res.sendFile('index.html', { root: webDir })
+      res.sendFile('index.html', { root: webDir! })
     })
   }
 
