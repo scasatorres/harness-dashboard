@@ -246,24 +246,27 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
   const total = totalOf(buckets, extras)
 
   const models = new Map<string, Total>()
-  const days = new Map<string, DayRow>()
+  const days = new Map<string, { total: Total; byModel: DayRow['byModel']; unpriced: Set<string>; unattributedUsd: number }>()
   const today = localDay(now)
   const first = selection.start || (firstDay(selection.sessions) ?? today)
-  const emptyDay = (day: string): DayRow => ({ day, costUsd: 0, byModel: {}, unattributedUsd: 0 })
+  const emptyDay = () => ({ total: new Total(), byModel: {} as DayRow['byModel'], unpriced: new Set<string>(), unattributedUsd: 0 })
   if (selection.sessions.length > 0) {
-    for (let d = first; d <= today; d = addDays(d, 1)) days.set(d, emptyDay(d))
+    for (let d = first; d <= today; d = addDays(d, 1)) days.set(d, emptyDay())
   }
   for (const b of buckets) {
     group(models, b.model, () => new Total()).add(b)
     const cost = bucketCost(b)
-    if (cost === null) continue
-    const row = group(days, b.day, () => emptyDay(b.day))
-    row.costUsd += cost
+    const row = group(days, b.day, emptyDay)
+    row.total.add(b)
+    if (cost === null) {
+      row.unpriced.add(b.model)
+      continue
+    }
     row.byModel[b.model] = (row.byModel[b.model] ?? 0) + cost
   }
   for (const e of extras) {
-    const row = group(days, e.day, () => emptyDay(e.day))
-    row.costUsd += e.costUsd
+    const row = group(days, e.day, emptyDay)
+    row.total.addUnattributed(e)
     row.unattributedUsd += e.costUsd
   }
   const modelRows: ModelRow[] = [...models].map(([model, t]) => ({
@@ -282,7 +285,15 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
     ...selection.context,
     total: total.amount(),
     unpricedModels: unpricedModels(buckets),
-    daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
+    daily: [...days]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, { total, byModel, unpriced, unattributedUsd }]) => ({
+        day,
+        costUsd: total.costUsd,
+        unpriced: [...unpriced],
+        byModel,
+        unattributedUsd,
+      })),
     agents: agentRows(selection),
     models: modelRows,
   }

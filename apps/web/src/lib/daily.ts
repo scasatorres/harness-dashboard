@@ -31,7 +31,21 @@ export function dailySeries(days: DayRow[]): DailySeries[] {
   return series.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name))
 }
 
+const PARTIAL = ' (parcial)'
+
+/** A day's total: unknown, or partial when some of its usage has no price. */
+export function dayTotal(day: DayRow): string {
+  return `${formatUsd(day.costUsd)}${day.costUsd !== null && day.unpriced.length ? PARTIAL : ''}`
+}
+
+/** One model on one day. */
+export function dayCell(day: DayRow, series: DailySeries, index: number): string {
+  const value = series.values[index]!
+  if (!day.unpriced.includes(series.key)) return formatUsd(value)
+  return value > 0 ? `${formatUsd(value)}${PARTIAL}` : formatUsd(null)
+}
+
 export function dayDescription(day: DayRow, index: number, series: DailySeries[], now = new Date()): string {
   const parts = series.flatMap((s) => (s.values[index]! > 0 ? [`${s.name} ${formatUsdBare(s.values[index]!)}`] : []))
-  return `${formatDay(day.day, now)}: ${formatUsd(day.costUsd)}${parts.length ? `. ${parts.join(', ')}` : ''}`
+  return `${formatDay(day.day, now)}: ${dayTotal(day)}${parts.length ? `. ${parts.join(', ')}` : ''}`
 }

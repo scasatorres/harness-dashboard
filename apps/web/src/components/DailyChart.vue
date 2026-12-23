@@ -7,8 +7,8 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useMedia } from '../composables/media'
 import { theme } from '../composables/theme'
-import { dailySeries, dayDescription, type DailySeries } from '../lib/daily'
-import { formatAxis, formatBarValue, formatDay, formatUsd } from '../lib/format'
+import { dailySeries, dayCell, dayDescription, dayTotal, type DailySeries } from '../lib/daily'
+import { formatAxis, formatBarValue, formatDay } from '../lib/format'
 
 use([BarChart, GridComponent, CanvasRenderer])
 
@@ -22,7 +22,7 @@ const series = computed(() => dailySeries(props.days))
 const descriptions = computed(() => props.days.map((d, i) => dayDescription(d, i, series.value)))
 
 const canvas = ref<HTMLElement>()
-const buttons = ref<HTMLButtonElement[]>([])
+const list = ref<HTMLOListElement>()
 const selected = ref<string | null>(null)
 const selectedIndex = computed(() => props.days.findIndex((d) => d.day === selected.value))
 /** The only day in the tab order; arrows move between days. */
@@ -97,13 +97,13 @@ function render() {
         {
           type: 'bar',
           stack: 'cost',
-          data: props.days.map((d) => ({ value: 0, label: { show: labelled && d.costUsd > 0 } })),
+          data: props.days.map((d) => ({ value: 0, label: { show: labelled && (d.costUsd ?? 0) > 0 } })),
           label: {
             show: labelled,
             position: 'top',
             ...text,
             color: token('ink'),
-            formatter: (p: { dataIndex: number }) => formatBarValue(props.days[p.dataIndex]!.costUsd),
+            formatter: (p: { dataIndex: number }) => formatBarValue(props.days[p.dataIndex]!.costUsd!),
           },
         },
       ],
@@ -120,7 +120,8 @@ async function move(event: KeyboardEvent, index: number) {
   const target = Math.min(last, Math.max(0, to))
   selected.value = props.days[target]!.day
   await nextTick()
-  buttons.value[target]?.focus()
+  // By day: a v-for ref array does not keep the order of the list.
+  list.value?.querySelector<HTMLElement>(`[data-day="${selected.value}"]`)?.focus()
 }
 
 onMounted(() => {
@@ -148,15 +149,16 @@ watch([() => props.days, theme, dark, narrow], () => void nextTick(render))
   <div class="chart">
     <div ref="canvas" class="canvas" aria-hidden="true"></div>
     <ol
+      ref="list"
       class="days"
       aria-label="Coste por día. Usa las flechas para cambiar de día."
       :style="{ left: `${PLOT.left}px`, right: `${PLOT.right}px` }"
     >
       <li v-for="(day, i) in days" :key="day.day">
         <button
-          ref="buttons"
           type="button"
           class="bar"
+          :data-day="day.day"
           :tabindex="i === current ? 0 : -1"
           :aria-label="descriptions[i]"
           :aria-pressed="day.day === selected"
@@ -187,8 +189,8 @@ watch([() => props.days, theme, dark, narrow], () => void nextTick(render))
         <tbody>
           <tr v-for="(day, i) in days" :key="day.day">
             <th scope="row">{{ formatDay(day.day) }}</th>
-            <td v-for="s in series" :key="s.key">{{ formatUsd(s.values[i]!) }}</td>
-            <td>{{ formatUsd(day.costUsd) }}</td>
+            <td v-for="s in series" :key="s.key">{{ dayCell(day, s, i) }}</td>
+            <td>{{ dayTotal(day) }}</td>
           </tr>
         </tbody>
       </table>

@@ -8,6 +8,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 - Panel web con cuatro pantallas: Resumen (cuota y ritmo, coste por día, agentes y modelos), Agentes, Skills y Sesiones (lista y detalle con su informe del vault).
 - Filtros por periodo y proyecto, y pruebas ocultas con interruptor. Los datos se actualizan cada minuto.
+- En el coste por día, un dato sin precio se nombra («sin precio») y un total incompleto se marca como «parcial».
 - Tema claro y oscuro: sigue al sistema o se elige con el botón «Tema».
 
 ### Qué tienes que hacer

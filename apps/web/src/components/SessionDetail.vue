@@ -23,17 +23,23 @@ const missing = computed(() => session.error.value instanceof ApiError && sessio
 const unpriced = computed(() => new Set(data.value?.unpricedModels.map((m) => m.model)))
 
 const article = ref<HTMLElement>()
-let focused: string | null = null
+// Focus moves only when asked: at once if the session is on screen, else when its first load arrives.
+let pending = false
 watch(
-  data,
-  async (value) => {
-    if (!value || !props.focus || focused === value.id) return
-    focused = value.id
+  [data, () => props.focus],
+  async ([value, focus], [, was]) => {
+    if (focus !== was) pending = focus
+    if (!pending || !value) return
+    pending = false
     await nextTick()
     article.value?.focus({ preventScroll: true })
   },
   { immediate: true },
 )
+// A failed load drops the request, so a later refresh never steals the focus.
+watch(session.error, (error) => {
+  if (error) pending = false
+})
 </script>
 
 <template>

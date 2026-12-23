@@ -56,8 +56,8 @@ describe('rankings', () => {
 
 describe('daily chart data', () => {
   const days: DayRow[] = [
-    { day: '2020-01-01', costUsd: 3, byModel: { 'claude-sonnet-5-6': 1, 'claude-opus-5-6': 1.5 }, unattributedUsd: 0.5 },
-    { day: '2020-01-02', costUsd: 0, byModel: {}, unattributedUsd: 0 },
+    { day: '2020-01-01', costUsd: 3, byModel: { 'claude-sonnet-5-6': 1, 'claude-opus-5-6': 1.5 }, unattributedUsd: 0.5, unpriced: [] },
+    { day: '2020-01-02', costUsd: 0, byModel: {}, unattributedUsd: 0, unpriced: [] },
   ]
   it('has a series per model and one for unattributed cost', () => {
     const series = dailySeries(days)
