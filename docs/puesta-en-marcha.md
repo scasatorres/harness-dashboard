@@ -110,21 +110,19 @@ El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashb
 GitHub Actions puede publicar cada cambio de `main` cuando pasan las comprobaciones. No aplica Terraform: los cambios de `infra/` siguen siendo con el asistente.
 
 1. En Vercel, «Tokens», crea uno solo para esto, limitado a tu equipo y con caducidad.
-2. En el repositorio, guarda el token (lo pide sin mostrarlo) y los dos identificadores, que no son secretos:
+2. En el repositorio, guarda el token (lo pide sin mostrarlo) y los dos identificadores, que no son secretos. Están en `.vercel/project.json`, que crean el asistente y `npx vercel@69.8.0 link`:
 
 ```sh
 gh secret set VERCEL_TOKEN
-STATE=~/.config/harness-dashboard/terraform/terraform.tfstate
-project() { jq -r ".resources[] | select(.type == \"vercel_project\") | .instances[0].attributes.$1" "$STATE"; }
-gh variable set VERCEL_PROJECT_ID --body "$(project id)"
-gh variable set VERCEL_ORG_ID --body "$(project team_id)"
+gh variable set VERCEL_PROJECT_ID --body "$(jq -r .projectId .vercel/project.json)"
+gh variable set VERCEL_ORG_ID --body "$(jq -r .orgId .vercel/project.json)"
 ```
 
 Sin la variable `VERCEL_PROJECT_ID` no se publica nada. El token controla tu equipo de Vercel: quien pueda cambiar el CI de `main` podría usarlo. Para dejar de publicar, borra la variable (`gh variable delete VERCEL_PROJECT_ID`) y el token en Vercel. Si una publicación sale mal, vuelve a la anterior desde el panel de Vercel.
 
 ## Publicar desde la consola
 
-Siempre disponible, con o sin CI, y sin claves: usa tu sesión de Vercel. Hace falta haber enlazado la carpeta una vez (lo hace el asistente, o `npx vercel@69.8.0 link`).
+Siempre disponible, con o sin CI, y sin claves: usa tu sesión de Vercel. Hace falta que la carpeta esté enlazada (`.vercel/project.json`): la enlaza el asistente, o `npx vercel@69.8.0 link` eligiendo el proyecto que creó Terraform. Sin enlace, `npm run deploy` se detiene. Publica lo que haya en la carpeta, también lo que no esté en un commit.
 
 ```sh
 git switch main && git pull && npm ci

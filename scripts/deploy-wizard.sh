@@ -218,6 +218,9 @@ pin_vercel_project() {
   VERCEL_ORG_ID=$(vercel_api "/v9/projects/$VERCEL_PROJECT_ID$VERCEL_QUERY" | jq -r '.accountId // empty') \
     && [[ -n "$VERCEL_ORG_ID" ]] || { warn "No he podido consultar el proyecto en Vercel."; exit 1; }
   export VERCEL_ORG_ID VERCEL_PROJECT_ID
+  # The link `npm run deploy` needs, as `vercel link` would write it. Git ignores it.
+  mkdir -p .vercel
+  printf '{"projectId":"%s","orgId":"%s"}\n' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
 }
 
 # Stops unless the public address is served by this project: a vercel.app name

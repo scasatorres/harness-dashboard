@@ -111,7 +111,24 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
+      # An older run that ends late, or is run again, must not replace a newer one.
+      - name: Is this still the tip of main?
+        id: tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on: the run of $tip publishes."
+          fi
+      # Installed before any step holds the token.
+      - name: Install the Vercel CLI
+        if: steps.tip.outputs.current == 'true'
+        run: npm install --global vercel@69.8.0
       - name: Deploy to Vercel
+        if: steps.tip.outputs.current == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
@@ -121,4 +138,4 @@ jobs:
             echo "::error::Missing the VERCEL_TOKEN secret of the repository."
             exit 1
           fi
-          npx --yes vercel@69.8.0 deploy --prod --yes --token="$VERCEL_TOKEN"
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN"
