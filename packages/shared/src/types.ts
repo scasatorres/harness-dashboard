@@ -40,10 +40,8 @@ export interface CostState {
   models: Record<string, CostStateModel>
 }
 
-/** What was read from one log file. Kept even if the file is later deleted. */
-export interface SessionPart {
-  size: number
-  mtimeMs: number
+/** The part of one log that the figures need: everything the cloud copy holds. */
+export interface UsagePart {
   agent: string
   /**
    * Name of the skill the subagent was launched under; null if none. Missing in
@@ -54,9 +52,6 @@ export interface SessionPart {
   lastAt: string | null
   usage: UsageBucket[]
   skills: SkillEvent[]
-  messageIds: string[]
-  /** Lines and tool calls behind `skills`, so copies in forked sessions count once. */
-  invocationIds: string[]
   skippedLines: number
   aiTitle: string | null
   customTitle: string | null
@@ -66,13 +61,27 @@ export interface SessionPart {
   foreignMessages: boolean
 }
 
-export interface SessionSummary {
+/** What was read from one log file. Kept even if the file is later deleted. */
+export interface SessionPart extends UsagePart {
+  size: number
+  mtimeMs: number
+  messageIds: string[]
+  /** Lines and tool calls behind `skills`, so copies in forked sessions count once. */
+  invocationIds: string[]
+}
+
+export interface UsageSummary {
   schemaVersion: number
   id: string
   project: string
+  isTest: boolean
+  /** Keyed by "main" or by an id of the subagent's log. */
+  parts: Record<string, UsagePart>
+}
+
+export interface SessionSummary extends UsageSummary {
   /** True when the project was resolved from Git metadata, so it is never recomputed. */
   projectFromGit: boolean
-  isTest: boolean
   /** Keyed by "main" or by the path relative to the session folder. */
   parts: Record<string, SessionPart>
 }
@@ -96,7 +105,19 @@ export interface QuotaReading {
   sevenDay?: QuotaWindowReading
 }
 
+/** Body of POST /api/ingest. */
+export interface IngestPayload {
+  sessions?: UsageSummary[]
+  quota?: QuotaReading[]
+  catalog?: Catalog
+}
+
 // API contract
+
+/** Only in cloud responses: when data was last received, or null if never. */
+export interface Synced {
+  syncedAt?: string | null
+}
 
 export type Period = '7d' | '30d' | 'all'
 
@@ -106,7 +127,7 @@ export interface Filters {
   includeTests: boolean
 }
 
-export interface ResponseContext {
+export interface ResponseContext extends Synced {
   filters: Filters
   /** Test sessions of the period. `included` says whether they are part of the figures. */
   tests: { included: boolean; sessions: number; costUsd: number; sharePercentage: number }
@@ -247,7 +268,7 @@ export interface SessionReport {
   markdown: string
 }
 
-export interface SessionDetailResponse extends SessionRow {
+export interface SessionDetailResponse extends SessionRow, Synced {
   agents: SessionAgentRow[]
   skills: { name: string; uses: number; mandatory: boolean }[]
   unpricedModels: UnpricedModel[]
@@ -269,13 +290,13 @@ export type QuotaWindowState =
     }
   | { status: 'reset'; lastUsedPercentage: number; resetAt: number; readAt: number; windowSeconds: number }
 
-export interface QuotaResponse {
+export interface QuotaResponse extends Synced {
   now: number
   fiveHour: QuotaWindowState
   sevenDay: QuotaWindowState
 }
 
-export interface MetaResponse {
+export interface MetaResponse extends Synced {
   projects: string[]
   sessionCount: number
   firstDay: string | null

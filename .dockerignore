@@ -1,0 +1,14 @@
+.git
+.github
+**/node_modules
+**/dist
+**/test
+e2e
+docs
+test-results
+playwright-report
+coverage
+**/.env
+**/.env.*
+**/*.log
+**/.DS_Store
