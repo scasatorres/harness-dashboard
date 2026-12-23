@@ -12,7 +12,10 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Corregido
 
 - En Vercel, la portada (`/`) daba error: la petición llegaba a la API en vez de a la página.
-- El asistente arregla el fallo «Unexpected Identity Change» de Terraform.
+- El asistente arregla el fallo «Unexpected Identity Change» de Terraform, también si una reparación anterior se quedó a medias.
+- El asistente comprueba que la dirección es de tu proyecto antes de enviar nada, y publica en el proyecto y equipo que ha creado Terraform.
+- Si no quieres enviar todavía, el asistente termina igualmente y te dice qué falta.
+- El asistente usa una versión fija de la CLI de Vercel, no pasa las claves a ella ni a npm, respeta `TF_VAR_domain` y habla en español.
 
 ## 0.5.0 - 2026-12-23
 
