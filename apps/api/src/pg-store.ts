@@ -31,19 +31,23 @@ export function pgStore(db: Database): CloudStore {
     },
     /** All or nothing, and safe to repeat. Nothing is ever deleted. */
     async ingest({ sessions = [], quota = [], catalog }: IngestPayload) {
+      // One statement cannot update the same row twice: the last one of each id wins.
+      const latest = [...new Map(sessions.map((s) => [s.id, s])).values()]
+      // One statement per table: a round trip per row would outlast the sender's timeout.
       await db.transaction(async (tx) => {
-        for (const summary of sessions) {
+        if (latest.length) {
           await tx.query(
-            `INSERT INTO sessions (id, summary) VALUES ($1, $2::jsonb)
+            `INSERT INTO sessions (id, summary) SELECT value->>'id', value FROM jsonb_array_elements($1::jsonb)
              ON CONFLICT (id) DO UPDATE SET summary = excluded.summary, updated_at = now()`,
-            [summary.id, JSON.stringify(summary)],
+            [JSON.stringify(latest)],
           )
         }
-        for (const reading of quota) {
-          await tx.query('INSERT INTO quota_readings (at, reading) VALUES ($1, $2::jsonb) ON CONFLICT DO NOTHING', [
-            reading.at,
-            JSON.stringify(reading),
-          ])
+        if (quota.length) {
+          await tx.query(
+            `INSERT INTO quota_readings (at, reading) SELECT (value->>'at')::bigint, value FROM jsonb_array_elements($1::jsonb)
+             ON CONFLICT DO NOTHING`,
+            [JSON.stringify(quota)],
+          )
         }
         if (catalog) {
           await tx.query(
