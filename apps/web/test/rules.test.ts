@@ -10,7 +10,6 @@ import { skillNote, sortSkills } from '../src/lib/skills'
 const agent = (over: Partial<AgentRow>): AgentRow => ({
   agent: 'coder',
   isMain: false,
-  isUnattributed: false,
   launches: 1,
   models: [],
   sharePercentage: 50,
@@ -41,28 +40,35 @@ describe('rankings', () => {
     agent({ agent: 'main', isMain: true, launches: null, costUsd: 2 }),
     agent({ agent: 'qa', launches: 5, costUsd: 1 }),
     agent({ agent: 'preview', costUsd: null, sharePercentage: null }),
-    agent({ agent: 'unattributed', isUnattributed: true, launches: null, costUsd: 0.5 }),
+    agent({
+      agent: 'general-purpose',
+      costUsd: 0.5,
+      bySkill: [{ ...agent({}), label: 'Investigación', launches: 1, costUsd: 0.5 }],
+    }),
   ]
   it('names the special rows and leaves unpriced ones out', () => {
-    expect(agentRank(rows).map((r) => r.name)).toEqual(['Sesión principal', 'qa', 'Sin atribuir'])
+    expect(agentRank(rows).map((r) => r.name)).toEqual(['Sesión principal', 'qa', 'Agente genérico'])
+    expect(agentRank(rows)[2]!.parts).toEqual([{ name: 'Investigación', costUsd: 0.5, share: 50 }])
   })
   it('sorts by cost, launches and name, without changing the input', () => {
-    expect(sortAgents(rows, 'cost').map((r) => r.agent)).toEqual(['main', 'qa', 'unattributed', 'preview'])
+    expect(sortAgents(rows, 'cost').map((r) => r.agent)).toEqual(['main', 'qa', 'general-purpose', 'preview'])
     expect(sortAgents(rows, 'launches')[0]!.agent).toBe('qa')
-    expect(sortAgents(rows, 'name')[0]!.agent).toBe('preview')
+    expect(sortAgents(rows, 'name')[0]!.agent).toBe('general-purpose')
     expect(rows[0]!.agent).toBe('main')
   })
 })
 
 describe('daily chart data', () => {
   const days: DayRow[] = [
-    { day: '2020-01-01', costUsd: 3, byModel: { 'claude-sonnet-5-6': 1, 'claude-opus-5-6': 1.5 }, unattributedUsd: 0.5, unpriced: [] },
-    { day: '2020-01-02', costUsd: 0, byModel: {}, unattributedUsd: 0, unpriced: [] },
+    { day: '2020-01-01', costUsd: 3, byModel: { 'claude-sonnet-5-6': 1, 'claude-opus-5-6': 1.5 }, unattributedUsd: 0.5, attributedUsd: 2.5, unpriced: [] },
+    { day: '2020-01-02', costUsd: 0, byModel: {}, unattributedUsd: 0, attributedUsd: 0, unpriced: [] },
   ]
-  it('has a series per model and one for unattributed cost', () => {
+  it('has a series per model and none for unattributed cost', () => {
     const series = dailySeries(days)
-    expect(series.map((s) => s.name)).toEqual(['Opus 5.6', 'Sonnet 5.6', 'Sin atribuir'])
-    expect(dayDescription(days[0]!, 0, series)).toContain('Opus 5.6 1,50, Sonnet 5.6 1,00, Sin atribuir 0,50')
+    expect(series.map((s) => s.name)).toEqual(['Opus 5.6', 'Sonnet 5.6'])
+    expect(dayDescription(days[0]!, 0, series)).toContain('2,50')
+    expect(dayDescription(days[0]!, 0, series)).toContain('Opus 5.6 1,50, Sonnet 5.6 1,00')
+    expect(dayDescription(days[0]!, 0, series)).not.toContain('Sin atribuir')
     expect(dayDescription(days[1]!, 1, series)).not.toContain('Opus')
   })
 })

@@ -99,6 +99,7 @@ export async function parseLog(
   let cwd: string | null = null
   let gitBranch: string | null = null
   let agent: string | null = null
+  let skill: string | null = null
   let turn = 0
   let lineNumber = 0
   let pendingBad: number | null = null
@@ -133,7 +134,11 @@ export async function parseLog(
     cwd ??= str(entry.cwd)
     gitBranch ??= str(entry.gitBranch)
     agent ??= str(entry.attributionAgent)
-    if (str(entry.attributionSkill)) attributed.add(entry.attributionSkill)
+    if (str(entry.attributionSkill)) {
+      attributed.add(entry.attributionSkill)
+      // A name only, never free text.
+      if (SAFE_NAME.test(entry.attributionSkill)) skill ??= entry.attributionSkill
+    }
 
     if (entry.type === 'ai-title') aiTitle = str(entry.aiTitle) ?? aiTitle
     else if (entry.type === 'cost-state') costState = parseCostState(entry) ?? costState
@@ -214,6 +219,7 @@ export async function parseLog(
 
   return {
     part: {
+      skill: skill === null ? null : canonical(skill, catalog),
       firstAt,
       lastAt,
       usage: [...buckets.values()],

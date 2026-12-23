@@ -40,9 +40,6 @@ function decal(kind: DailySeries['kind'], color: string) {
   }
   if (kind === 'haiku') return { ...base, symbol: 'circle', symbolSize: 0.8, dashArrayX: [3, 3], dashArrayY: [3, 3] }
   if (kind === 'other') return { ...base, symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [1, 4] }
-  if (kind === 'unattributed') {
-    return { ...base, symbol: 'rect', rotation: -Math.PI / 4, dashArrayX: [1, 0], dashArrayY: [2, 3] }
-  }
   return undefined
 }
 
@@ -55,7 +52,6 @@ function render() {
     sonnet: token('sonnet'),
     haiku: token('haiku'),
     other: token('ink'),
-    unattributed: token('none'),
   }
   const text = { color: token('muted'), fontSize: narrow.value ? 10.5 : 12, fontFamily: token('sans') }
   const labelled = props.days.length <= MAX_LABELLED
@@ -97,13 +93,13 @@ function render() {
         {
           type: 'bar',
           stack: 'cost',
-          data: props.days.map((d) => ({ value: 0, label: { show: labelled && (d.costUsd ?? 0) > 0 } })),
+          data: props.days.map((d) => ({ value: 0, label: { show: labelled && (d.attributedUsd ?? 0) > 0 } })),
           label: {
             show: labelled,
             position: 'top',
             ...text,
             color: token('ink'),
-            formatter: (p: { dataIndex: number }) => formatBarValue(props.days[p.dataIndex]!.costUsd!),
+            formatter: (p: { dataIndex: number }) => formatBarValue(props.days[p.dataIndex]!.attributedUsd!),
           },
         },
       ],
@@ -140,7 +136,7 @@ watch([() => props.days, theme, dark, narrow], () => void nextTick(render))
 <template>
   <div class="legend">
     <template v-for="s in series" :key="s.key">
-      <span class="model" :class="`m-${s.kind}`" :title="s.key === 'unattributed' ? undefined : s.key">
+      <span class="model" :class="`m-${s.kind}`" :title="s.key">
         <i aria-hidden="true"></i>{{ s.name }}
       </span>
     </template>

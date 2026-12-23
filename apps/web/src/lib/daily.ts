@@ -5,13 +5,13 @@ import { familyOf, modelName, type Family } from './models'
 export interface DailySeries {
   key: string
   name: string
-  kind: Family | 'unattributed'
+  kind: Family
   values: number[]
 }
 
-const ORDER = ['opus', 'sonnet', 'haiku', 'other', 'unattributed']
+const ORDER = ['opus', 'sonnet', 'haiku', 'other']
 
-/** One series per model, in the order of the legend; unattributed cost comes last. */
+/** One series per model, in the order of the legend. Cost assigned to no model is not drawn. */
 export function dailySeries(days: DayRow[]): DailySeries[] {
   const models = [...new Set(days.flatMap((d) => Object.keys(d.byModel)))]
   const series: DailySeries[] = models.map((model) => ({
@@ -20,22 +20,14 @@ export function dailySeries(days: DayRow[]): DailySeries[] {
     kind: familyOf(model),
     values: days.map((d) => d.byModel[model] ?? 0),
   }))
-  if (days.some((d) => d.unattributedUsd > 0)) {
-    series.push({
-      key: 'unattributed',
-      name: 'Sin atribuir',
-      kind: 'unattributed',
-      values: days.map((d) => d.unattributedUsd),
-    })
-  }
   return series.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name))
 }
 
 const PARTIAL = ' (parcial)'
 
-/** A day's total: unknown, or partial when some of its usage has no price. */
+/** A day's assigned cost: unknown, or partial when some of its usage has no price. */
 export function dayTotal(day: DayRow): string {
-  return `${formatUsd(day.costUsd)}${day.costUsd !== null && day.unpriced.length ? PARTIAL : ''}`
+  return `${formatUsd(day.attributedUsd)}${day.attributedUsd !== null && day.unpriced.length ? PARTIAL : ''}`
 }
 
 /** One model on one day. */

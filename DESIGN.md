@@ -29,7 +29,7 @@ Variables del tema de Tailwind. Sigue al sistema; el botón «Tema» recorre sis
 | `k2` | `#6d2f1c` | `#a9674e` | lectura de caché |
 | `k3` | `#2a2520` | `#eee8dd` | salida |
 
-Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno liso; Sonnet, círculo y rayado; Haiku, rombo y punteado; sin precio, cuadrado discontinuo. Un modelo con precio que no sea Opus, Sonnet ni Haiku: triángulo en `ink` (barras en `ink` con rayas horizontales). «Sin atribuir» (coste que no aparece en los mensajes; no es un modelo): cuadrado y barra en `none` con rayado diagonal denso, en sentido contrario al de Sonnet.
+Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno liso; Sonnet, círculo y rayado; Haiku, rombo y punteado; sin precio, cuadrado discontinuo. Un modelo con precio que no sea Opus, Sonnet ni Haiku: triángulo en `ink` (barras en `ink` con rayas horizontales).
 
 ## Tipografía
 - Títulos, cifras grandes, títulos de sesión e informe: **Source Serif 4** (licencia OFL), peso 500, incluida en el proyecto (`@fontsource/source-serif-4`), sin CDN. Reserva: Charter, Georgia. La maqueta no lleva el archivo: la usa si está instalada y si no, la reserva.
@@ -63,7 +63,9 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
   - Sin ninguna lectura: barra rayada y «Sin lectura todavía».
   - Reiniciada: barra rayada y «Sin lectura desde el reinicio», con la última lectura anterior. Nunca 0 %.
 - **Gráfico diario:** barras apiladas por modelo (ECharts), desglose al pulsar o enfocar y «Ver como tabla».
-- **Ranking:** nombre, coste, % y barra.
+- **Ranking:** nombre, coste, % y barra. El % es sobre el coste asignado a agentes y suma 100.
+- **Agente genérico** (`general-purpose`): se desglosa por skill («Revisión de seguridad», «Investigación», el nombre de otra skill, «Sin skill» o «Skill desconocida»), sangrado y en `muted` bajo su fila; en el detalle de sesión, la skill va bajo el nombre.
+- **Coste no asignado** (lo que Claude Code cuenta y no asigna a ningún agente): nunca es fila, barra ni columna. Los totales lo incluyen y, solo si es mayor que 0, una línea bajo el total dice cuánto es. El gráfico diario y su tabla muestran solo lo asignado.
 - **Tablas:** en móvil, cada fila pasa a bloque con sus etiquetas. La sesión principal es una fila más, sin lanzamientos.
 - **Skills:** obligatorias aparte. Estados: «Usada en 30 días», «Candidata a revisar» (30 días sin uso), «No se puede saber» (sin usos y precargada por un agente, que se indica) y «Datos insuficientes» (menos de 30 días de datos). El estado mira todos los proyectos, con cualquier filtro.
 - **Sesiones:** lista con búsqueda y detalle (métricas, agentes, skills, informe). Título e informe se muestran tal cual, en local. Nunca mensajes ni código de los registros.

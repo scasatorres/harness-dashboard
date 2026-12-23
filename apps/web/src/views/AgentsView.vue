@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import UnattributedNote from '../components/UnattributedNote.vue'
-import type { AgentRow, AgentsResponse, TokenCounts } from '@harness-dashboard/shared'
+import type { AgentRow, AgentsResponse, SkillShare, TokenCounts } from '@harness-dashboard/shared'
 import { computed, ref } from 'vue'
 import ContextNotes from '../components/ContextNotes.vue'
 import CostNote from '../components/CostNote.vue'
@@ -45,8 +45,18 @@ function composition(tokens: TokenCounts) {
   return values.map((v) => (sum === 0 ? 0 : (v / sum) * 100))
 }
 
-const hasUnattributed = computed(() => rows.value.some((r: AgentRow) => r.isUnattributed))
-const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : formatPercent(row.sharePercentage))
+/** Cost assigned to agents, the base of every percentage. */
+const assigned = computed(() => (data.value?.total.costUsd ?? 0) - (data.value?.unattributedUsd ?? 0))
+const share = (row: AgentRow | SkillShare) =>
+  row.sharePercentage === null ? NO_PRICE : formatPercent(row.sharePercentage)
+
+/** Each agent followed by its skills, if it is broken down. */
+const lines = computed(() =>
+  rows.value.flatMap((row) => [
+    { key: row.agent, name: agentName(row), isSkill: false, row },
+    ...(row.bySkill ?? []).map((s) => ({ key: `${row.agent}\n${s.label}`, name: s.label, isSkill: true, row: s })),
+  ]),
+)
 </script>
 
 <template>
@@ -56,7 +66,7 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
   <template v-else-if="data">
     <FilterBar />
     <ContextNotes :context="data" />
-    <EmptyFiltered v-if="data.agents.length === 0" :context="data" />
+    <EmptyFiltered v-if="data.agents.length === 0 && data.unattributedUsd === 0" :context="data" />
     <template v-else>
       <section aria-labelledby="rank-title">
         <div class="sh">
@@ -65,6 +75,8 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
             <span class="big2">{{ formatUsd(data.total.costUsd) }}</span> {{ PERIOD_PHRASE[data.filters.period] }}
           </p>
         </div>
+        <UnattributedNote :usd="data.unattributedUsd" />
+        <p v-if="data.agents.length === 0" class="muted">Ningún coste asignado a un agente.</p>
         <p v-if="lead" class="lead">{{ lead }}</p>
         <div class="narrow"><RankList :items="rank" /></div>
       </section>
@@ -84,7 +96,6 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
         <p v-if="data.unpricedModels.length" class="note">
           Los tokens de modelos sin precio quedan fuera del total de coste y de los porcentajes.
         </p>
-        <UnattributedNote v-if="hasUnattributed" />
         <div class="legend">
           <span v-for="(kind, i) in KINDS" :key="kind.label" class="model">
             <i :class="`k${i}`" aria-hidden="true"></i>{{ kind.label }}
@@ -103,9 +114,9 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in rows" :key="`${row.isUnattributed}-${row.agent}`">
+            <tr v-for="{ key, name, isSkill, row } in lines" :key="key" :class="{ 'skill-row': isSkill }">
               <th scope="row">
-                {{ agentName(row) }}
+                <span v-if="isSkill" class="vh">Agente genérico, </span>{{ name }}
                 <span class="comp" aria-hidden="true">
                   <i v-for="(width, i) in composition(row.tokens)" :key="i" :class="`k${i}`" :style="{ width: `${width}%` }"></i>
                 </span>
@@ -141,7 +152,7 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
                 {{ formatTokens(kind.of(data.total.tokens)) }}
               </td>
               <td data-l="Coste equivalente" class="n strong">{{ formatUsd(data.total.costUsd) }}</td>
-              <td data-l="Parte" class="n">{{ data.total.costUsd ? formatPercent(100, 0) : '—' }}</td>
+              <td data-l="Parte" class="n">{{ assigned > 0 ? formatPercent(100, 0) : '—' }}</td>
             </tr>
           </tfoot>
         </table>

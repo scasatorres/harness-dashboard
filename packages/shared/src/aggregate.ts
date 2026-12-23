@@ -1,5 +1,5 @@
 import { bucketCost } from './pricing'
-import { UNATTRIBUTED, unattributed, type Unattributed } from './unattributed'
+import { unattributed, type Unattributed } from './unattributed'
 import type {
   AgentRow,
   AgentsResponse,
@@ -15,6 +15,7 @@ import type {
   SessionAgentRow,
   SessionDetailResponse,
   SessionListRow,
+  SessionPart,
   SessionRow,
   SessionSummary,
   SessionsResponse,
@@ -28,6 +29,20 @@ import type {
 export const MAIN_AGENT = 'main'
 export const TEST_PROJECT = 'Pruebas'
 export const REVIEW_WINDOW_DAYS = 30
+/** Claude Code's built-in agent, told apart by the skill it runs under. */
+export const GENERIC_AGENT = 'general-purpose'
+
+const SKILL_LABELS: Record<string, string> = {
+  'security-review': 'Revisión de seguridad',
+  research: 'Investigación',
+  'deep-research': 'Investigación',
+}
+
+function skillLabel(skill: SessionPart['skill']): string {
+  if (skill === undefined) return 'Skill desconocida'
+  if (skill === null) return 'Sin skill'
+  return SKILL_LABELS[skill.slice(skill.lastIndexOf(':') + 1)] ?? skill
+}
 
 export function localDay(date: Date): string {
   const two = (n: number) => String(n).padStart(2, '0')
@@ -122,8 +137,9 @@ class Total {
   }
 
   share(of: Total): number | null {
-    if (this.costUsd === null || of.cost === 0) return null
-    return (this.cost / of.cost) * 100
+    // Null means unpriced; with nothing to share out, a priced row has none of it.
+    if (this.costUsd === null) return null
+    return of.cost === 0 ? 0 : (this.cost / of.cost) * 100
   }
 }
 
@@ -187,6 +203,7 @@ function select(all: SessionSummary[], filters: Filters, now: Date): Selection {
       },
       skipped: { lines, sessions: damaged },
       daysOfData: daysOfData(realSessions(all), now),
+      unattributedUsd: totalOf([], extras(sessions)).cost,
     },
   }
 }
@@ -197,46 +214,51 @@ function unpricedModels(buckets: UsageBucket[]): UnpricedModel[] {
   return [...models].map(([model, t]) => ({ model, tokens: t.unpricedTokens }))
 }
 
+interface AgentCount {
+  total: Total
+  launches: number
+  models: Set<string>
+}
+
+const newCount = (): AgentCount => ({ total: new Total(), launches: 0, models: new Set() })
+
+/** Shares are over the cost assigned to agents, so they add up to 100. */
 function agentRows(selection: Selection): AgentRow[] {
-  const agents = new Map<string, { total: Total; launches: number; models: Set<string> }>()
+  const agents = new Map<string, AgentCount>()
+  const skills = new Map<string, AgentCount>()
   const overall = new Total()
   for (const session of selection.sessions) {
     for (const [key, part] of parts(session)) {
       const buckets = part.usage.filter((u) => u.day >= selection.start)
       if (buckets.length === 0) continue
-      const agent = group(agents, part.agent, () => ({ total: new Total(), launches: 0, models: new Set<string>() }))
-      if (key !== 'main') agent.launches++
-      for (const b of buckets) {
-        agent.total.add(b)
-        agent.models.add(b.model)
-        overall.add(b)
+      const counts = [group(agents, part.agent, newCount)]
+      if (part.agent === GENERIC_AGENT) counts.push(group(skills, skillLabel(part.skill), newCount))
+      for (const count of counts) {
+        if (key !== 'main') count.launches++
+        for (const b of buckets) {
+          count.total.add(b)
+          count.models.add(b.model)
+        }
       }
+      for (const b of buckets) overall.add(b)
     }
   }
-  const extras = selection.extras(selection.sessions)
-  const rest = totalOf([], extras)
-  for (const e of extras) overall.addUnattributed(e)
-  const rows: AgentRow[] = [...agents].map(([name, a]) => ({
-    agent: name,
-    isMain: name === MAIN_AGENT,
-    isUnattributed: false,
-    launches: name === MAIN_AGENT ? null : a.launches,
-    models: [...a.models].sort(),
-    sharePercentage: a.total.share(overall),
-    ...a.total.amount(),
-  }))
-  if (extras.length > 0) {
-    rows.push({
-      agent: UNATTRIBUTED,
-      isMain: false,
-      isUnattributed: true,
-      launches: null,
-      models: [],
-      sharePercentage: rest.share(overall),
-      ...rest.amount(),
-    })
-  }
-  return rows.sort(byCost)
+  const figures = (count: AgentCount) => ({
+    models: [...count.models].sort(),
+    sharePercentage: count.total.share(overall),
+    ...count.total.amount(),
+  })
+  const bySkill = () =>
+    [...skills].map(([label, count]) => ({ label, launches: count.launches, ...figures(count) })).sort(byCost)
+  return [...agents]
+    .map(([name, count]) => ({
+      agent: name,
+      isMain: name === MAIN_AGENT,
+      launches: name === MAIN_AGENT ? null : count.launches,
+      ...figures(count),
+      ...(name === GENERIC_AGENT ? { bySkill: bySkill() } : {}),
+    }))
+    .sort(byCost)
 }
 
 export function buildOverview(all: SessionSummary[], filters: Filters, now = new Date()): OverviewResponse {
@@ -246,10 +268,18 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
   const total = totalOf(buckets, extras)
 
   const models = new Map<string, Total>()
-  const days = new Map<string, { total: Total; byModel: DayRow['byModel']; unpriced: Set<string>; unattributedUsd: number }>()
+  const days = new Map<string, ReturnType<typeof emptyDay>>()
   const today = localDay(now)
   const first = selection.start || (firstDay(selection.sessions) ?? today)
-  const emptyDay = () => ({ total: new Total(), byModel: {} as DayRow['byModel'], unpriced: new Set<string>(), unattributedUsd: 0 })
+  function emptyDay() {
+    return {
+      total: new Total(),
+      attributed: new Total(),
+      byModel: {} as DayRow['byModel'],
+      unpriced: new Set<string>(),
+      unattributedUsd: 0,
+    }
+  }
   if (selection.sessions.length > 0) {
     for (let d = first; d <= today; d = addDays(d, 1)) days.set(d, emptyDay())
   }
@@ -258,6 +288,7 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
     const cost = bucketCost(b)
     const row = group(days, b.day, emptyDay)
     row.total.add(b)
+    row.attributed.add(b)
     if (cost === null) {
       row.unpriced.add(b.model)
       continue
@@ -269,17 +300,10 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
     row.total.addUnattributed(e)
     row.unattributedUsd += e.costUsd
   }
-  const modelRows: ModelRow[] = [...models].map(([model, t]) => ({
-    model,
-    isUnattributed: false,
-    sharePercentage: t.share(total),
-    ...t.amount(),
-  }))
-  if (extras.length > 0) {
-    const rest = totalOf([], extras)
-    modelRows.push({ model: UNATTRIBUTED, isUnattributed: true, sharePercentage: rest.share(total), ...rest.amount() })
-  }
-  modelRows.sort(byCost)
+  const attributed = totalOf(buckets)
+  const modelRows: ModelRow[] = [...models]
+    .map(([model, t]) => ({ model, sharePercentage: t.share(attributed), ...t.amount() }))
+    .sort(byCost)
 
   return {
     ...selection.context,
@@ -287,9 +311,10 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
     unpricedModels: unpricedModels(buckets),
     daily: [...days]
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([day, { total, byModel, unpriced, unattributedUsd }]) => ({
+      .map(([day, { total, attributed, byModel, unpriced, unattributedUsd }]) => ({
         day,
         costUsd: total.costUsd,
+        attributedUsd: attributed.costUsd,
         unpriced: [...unpriced],
         byModel,
         unattributedUsd,
@@ -424,12 +449,14 @@ export function buildSessionDetail(
   session: SessionSummary,
   mandatory: string[],
 ): Omit<SessionDetailResponse, 'reports' | 'vaultAvailable'> {
-  const rows = new Map<string, { agent: string; model: string; total: Total }>()
+  const rows = new Map<string, { agent: string; skill: string | null; model: string; total: Total }>()
   const overall = new Total()
   for (const [, part] of parts(session)) {
+    const skill = part.agent === GENERIC_AGENT ? skillLabel(part.skill) : null
     for (const b of part.usage) {
-      const row = group(rows, `${part.agent}\n${b.model}`, () => ({
+      const row = group(rows, `${part.agent}\n${skill}\n${b.model}`, () => ({
         agent: part.agent,
+        skill,
         model: b.model,
         total: new Total(),
       }))
@@ -437,28 +464,16 @@ export function buildSessionDetail(
       overall.add(b)
     }
   }
-  const extra = extraOf(session)
-  if (extra) overall.addUnattributed(extra)
-  const agents: SessionAgentRow[] = [...rows.values()].map((r) => ({
-    agent: r.agent,
-    isMain: r.agent === MAIN_AGENT,
-    isUnattributed: false,
-    model: r.model,
-    sharePercentage: r.total.share(overall),
-    ...r.total.amount(),
-  }))
-  if (extra) {
-    const rest = totalOf([], [extra])
-    agents.push({
-      agent: UNATTRIBUTED,
-      isMain: false,
-      isUnattributed: true,
-      model: null,
-      sharePercentage: rest.share(overall),
-      ...rest.amount(),
-    })
-  }
-  agents.sort(byCost)
+  const agents: SessionAgentRow[] = [...rows.values()]
+    .map((r) => ({
+      agent: r.agent,
+      isMain: r.agent === MAIN_AGENT,
+      skill: r.skill,
+      model: r.model,
+      sharePercentage: r.total.share(overall),
+      ...r.total.amount(),
+    }))
+    .sort(byCost)
   return {
     ...sessionRow(session),
     agents,

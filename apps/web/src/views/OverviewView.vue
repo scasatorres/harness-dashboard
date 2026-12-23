@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { UNATTRIBUTED, type OverviewResponse, type QuotaResponse } from '@harness-dashboard/shared'
+import { type OverviewResponse, type QuotaResponse } from '@harness-dashboard/shared'
 import { computed } from 'vue'
 import ContextNotes from '../components/ContextNotes.vue'
 import CostNote from '../components/CostNote.vue'
@@ -37,15 +37,12 @@ const models = computed(() =>
   (data.value?.models ?? []).flatMap((m) =>
     m.costUsd === null
       ? []
-      : [
-          {
-            name: m.isUnattributed ? 'Sin atribuir' : modelName(m.model),
-            costUsd: m.costUsd,
-            share: m.sharePercentage,
-            style: m.model === UNATTRIBUTED ? 's-unattributed' : `s-${familyOf(m.model)}`,
-          },
-        ],
+      : [{ name: modelName(m.model), costUsd: m.costUsd, share: m.sharePercentage, style: `s-${familyOf(m.model)}` }],
   ),
+)
+/** The whole period's cost is assigned to no agent: there are no bars or rows to draw. */
+const nothingAssigned = computed(
+  () => !!data.value && data.value.unattributedUsd > 0 && data.value.agents.length === 0,
 )
 const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.costUsd === null))
 </script>
@@ -60,7 +57,7 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
   <template v-else-if="data">
     <FilterBar />
     <ContextNotes :context="data" />
-    <EmptyFiltered v-if="data.agents.length === 0" :context="data" />
+    <EmptyFiltered v-if="data.agents.length === 0 && !nothingAssigned" :context="data" />
     <template v-else>
       <section aria-labelledby="daily-title">
         <div class="sh">
@@ -81,7 +78,9 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
           Solo hay {{ data.daysOfData }} {{ data.daysOfData === 1 ? 'día' : 'días' }} de datos: «30 días» y «Todo»
           muestran lo mismo.
         </p>
-        <DailyChart :days="data.daily" />
+        <UnattributedNote :usd="data.unattributedUsd"> El gráfico y su tabla muestran solo lo asignado.</UnattributedNote>
+        <p v-if="nothingAssigned" class="empty small">Nada de este periodo está asignado: no hay barras que dibujar.</p>
+        <DailyChart v-else :days="data.daily" />
         <CostNote />
       </section>
 
@@ -91,12 +90,13 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
             <h2 id="agents-title">Agentes que más gastan</h2>
             <RouterLink to="/agentes">Ver todos</RouterLink>
           </div>
+          <p v-if="nothingAssigned" class="muted">Ningún coste asignado a un agente.</p>
           <RankList :items="agentRank(data.agents).slice(0, 5)" />
         </section>
         <section aria-labelledby="models-title">
           <div class="sh"><h2 id="models-title">Modelos</h2></div>
+          <p v-if="nothingAssigned" class="muted">Ningún coste asignado a un modelo.</p>
           <RankList :items="models" />
-          <UnattributedNote v-if="data.models.some((m) => m.isUnattributed)" />
           <p v-for="row in unpricedRows" :key="row.model" class="unpriced-row">
             <ModelTag :model="row.model" unpriced />
             <span>sin precio, {{ formatTokens(row.totalTokens) }} tokens</span>

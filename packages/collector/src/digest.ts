@@ -1,8 +1,8 @@
 import { mkdir, readFile, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
+  GENERIC_AGENT,
   MAIN_AGENT,
-  UNATTRIBUTED,
   buildOverview,
   buildSessions,
   buildSkills,
@@ -28,6 +28,9 @@ function table(head: string[], rows: string[][]): string {
   if (rows.length === 0) return 'Sin datos.'
   return [head, head.map(() => '---'), ...rows].map((r) => `| ${r.map(cell).join(' | ')} |`).join('\n')
 }
+
+const agentName = (agent: string) =>
+  agent === MAIN_AGENT ? 'Sesión principal' : agent === GENERIC_AGENT ? 'Agente genérico' : agent
 
 const spend = (name: string, row: Amount & { sharePercentage: number | null }) => [
   name,
@@ -74,13 +77,31 @@ export function renderDigest(
       '',
       table(
         ['Agente', 'Coste', 'Tokens', 'Parte'],
-        o.agents.map((a) =>
-          spend(a.isUnattributed ? 'Sin atribuir' : a.agent === MAIN_AGENT ? 'Sesión principal' : a.agent, a),
-        ),
+        o.agents.map((a) => spend(agentName(a.agent), a)),
       ),
-      '',
-      table(['Modelo', 'Coste', 'Tokens', 'Parte'], o.models.map((m) => spend(m.model === UNATTRIBUTED ? 'Sin atribuir' : m.model, m))),
     )
+    const generic = o.agents.find((a) => a.agent === GENERIC_AGENT)?.bySkill
+    if (generic) {
+      out.push(
+        '',
+        `${agentName(GENERIC_AGENT)} por skill:`,
+        '',
+        table(
+          ['Skill', 'Coste', 'Tokens', 'Parte'],
+          generic.map((s) => spend(s.label, s)),
+        ),
+      )
+    }
+    out.push(
+      '',
+      table(
+        ['Modelo', 'Coste', 'Tokens', 'Parte'],
+        o.models.map((m) => spend(m.model, m)),
+      ),
+    )
+    if (o.unattributedUsd > 0) {
+      out.push('', `De ese total, ${usd(o.unattributedUsd)} no los asigna Claude Code a ningún agente.`)
+    }
   }
 
   const skills = buildSkills(sessions, catalog, mandatory, filters('30d'), now)

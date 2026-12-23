@@ -65,4 +65,5 @@ Las skills obligatorias se declaran en `config.json`. Los precios, con su fecha,
 - Las sesiones en carpetas temporales o de borrador son «Pruebas» y quedan ocultas por defecto.
 - Un worktree borrado llamado `<repo>-<algo>`, junto a `<repo>` y en una rama distinta de `main`, se agrupa con `<repo>`.
 - Las skills precargadas por un agente no cuentan como uso.
-- «Sin atribuir»: lo que el `cost-state` de Claude Code cuenta en una sesión y no está en sus mensajes (diferencias de 0,0001 US$ o más). Cuenta en los totales, no se reparte entre agentes y se fecha en la última actividad de la sesión, porque `cost-state` no tiene fecha. Sus tokens salen de la diferencia por modelo. No se calcula en sesiones que copian mensajes de otra (bifurcadas).
+- `general-purpose` se muestra como «Agente genérico», desglosado por la skill con la que se lanzó (`attributionSkill` de su registro).
+- Coste no asignado: lo que el `cost-state` de Claude Code cuenta en una sesión y no está en sus mensajes (diferencias de 0,0001 US$ o más). Cuenta en los totales, no sale en rankings, gráfico ni tablas (una línea dice cuánto es), no se reparte entre agentes, los porcentajes se calculan sin él y se fecha en la última actividad de la sesión, porque `cost-state` no tiene fecha. Sus tokens salen de la diferencia por modelo. No se calcula en sesiones que copian mensajes de otra (bifurcadas).

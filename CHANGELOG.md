@@ -2,6 +2,17 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.3.0 - 2026-12-23
+
+### Novedades
+
+- «Sin atribuir» ya no aparece en rankings, gráfico ni tablas. Los totales no cambian y, junto a ellos, una línea dice cuánto de cada uno no asigna Claude Code a ningún agente. Los porcentajes se calculan sobre lo asignado.
+- `general-purpose` pasa a llamarse «Agente genérico» y se desglosa por skill: revisión de seguridad, investigación, otras o sin skill. De cada agente lanzado se guarda el nombre de la skill, nada del texto.
+
+### Qué tienes que hacer
+
+- Ejecuta `npm ci` y `npm start`. La primera recogida vuelve a leer los registros. De las sesiones cuyo registro ya no existe, el agente genérico sale como «Skill desconocida».
+
 ## 0.2.0 - 2026-12-23
 
 ### Novedades

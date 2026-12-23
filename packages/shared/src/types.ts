@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export interface TokenCounts {
   input: number
@@ -45,6 +45,11 @@ export interface SessionPart {
   size: number
   mtimeMs: number
   agent: string
+  /**
+   * Name of the skill the subagent was launched under; null if none. Missing in
+   * parts read before version 4 whose log is gone.
+   */
+  skill?: string | null
   firstAt: string | null
   lastAt: string | null
   usage: UsageBucket[]
@@ -107,6 +112,11 @@ export interface ResponseContext {
   tests: { included: boolean; sessions: number; costUsd: number; sharePercentage: number }
   skipped: { lines: number; sessions: number }
   daysOfData: number
+  /**
+   * Cost of the filtered figures that Claude Code reports for their sessions but
+   * no logged message explains. Part of totals, never of rows.
+   */
+  unattributedUsd: number
 }
 
 export interface UnpricedModel {
@@ -122,24 +132,29 @@ export interface Amount {
   unpricedTokens: number
 }
 
-export interface AgentRow extends Amount {
-  agent: string
-  isMain: boolean
-  /**
-   * Cost that Claude Code reports for the session but no logged message explains
-   * («Sin atribuir»). `agent` is then UNATTRIBUTED; it belongs to no agent.
-   */
-  isUnattributed: boolean
-  /** Null for the main session and the unattributed row. */
-  launches: number | null
+/** Part of the generic agent's figures that belongs to one skill. */
+export interface SkillShare extends Amount {
+  /** Display name: a skill, «Sin skill» or «Skill desconocida». */
+  label: string
+  launches: number
   models: string[]
   sharePercentage: number | null
 }
 
+export interface AgentRow extends Amount {
+  agent: string
+  isMain: boolean
+  /** Null for the main session. */
+  launches: number | null
+  models: string[]
+  /** Of the cost assigned to agents. */
+  sharePercentage: number | null
+  /** Only for the generic agent; adds up to this row. */
+  bySkill?: SkillShare[]
+}
+
 export interface ModelRow extends Amount {
-  /** UNATTRIBUTED for the unattributed row. */
   model: string
-  isUnattributed: boolean
   sharePercentage: number | null
 }
 
@@ -147,6 +162,8 @@ export interface DayRow {
   day: string
   /** Includes `unattributedUsd`. Null when none of the day's usage has a price. */
   costUsd: number | null
+  /** `costUsd` without `unattributedUsd`: what `byModel` adds up to. */
+  attributedUsd: number | null
   /** Models with usage that day that `costUsd` leaves out. */
   unpriced: string[]
   byModel: Record<string, number>
@@ -218,9 +235,9 @@ export interface SessionsResponse extends ResponseContext {
 export interface SessionAgentRow extends Amount {
   agent: string
   isMain: boolean
-  isUnattributed: boolean
-  /** Null for the unattributed row. */
-  model: string | null
+  /** Skill label of a generic agent row; null for every other agent. */
+  skill: string | null
+  model: string
   sharePercentage: number | null
 }
 
