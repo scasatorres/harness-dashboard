@@ -13,10 +13,11 @@ import {
   type Filters,
   type QuotaReading,
 } from '@harness-dashboard/shared'
-import type { Database } from '../src/db'
-import { migrate } from '../src/db'
-import { pgStore } from '../src/pg-store'
-import { fileStore, type SummaryStore } from '../src/store'
+import type { Database } from '../src/data/db'
+import { migrate } from '../src/data/db'
+import { pgStore } from '../src/data/pg-store'
+import { fileStore } from '../src/data/file-store'
+import type { SummaryStore } from '../src/data/store'
 import { SUMMARIES, summary, testDatabase } from './cloud-fixtures'
 
 const CATALOG: Catalog = { skills: ['alpha', 'beta'], preloadedBy: { beta: ['coder'] } }

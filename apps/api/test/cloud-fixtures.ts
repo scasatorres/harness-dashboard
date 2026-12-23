@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
 import type { UsageSummary } from '@harness-dashboard/shared'
-import { migrate, pgDatabase, type Database } from '../src/db'
+import { migrate, pgDatabase, type Database } from '../src/data/db'
 
 // Everything here is invented.
 

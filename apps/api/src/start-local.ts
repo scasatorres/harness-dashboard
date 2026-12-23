@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { LockedError, collectAndDigest, loadConfig } from '@harness-dashboard/collector'
-import { createApp } from './app'
-import { fileStore } from './store'
+import { fileStore } from './data/file-store'
+import { createApp } from './http/app'
 
 const RECOLLECT_MS = 60_000
 const config = loadConfig()

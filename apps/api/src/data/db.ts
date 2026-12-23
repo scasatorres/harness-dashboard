@@ -38,7 +38,7 @@ export function pgDatabase(connectionString: string, options: pg.PoolConfig = {}
   }
 }
 
-const MIGRATIONS = new URL('../migrations/', import.meta.url)
+const MIGRATIONS = new URL('../../migrations/', import.meta.url)
 // Any constant: only one process migrates at a time.
 const MIGRATION_LOCK = 4319
 

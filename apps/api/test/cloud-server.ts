@@ -2,9 +2,9 @@
 // The credential is the name of the invented account. Nothing leaves this machine.
 import { fileURLToPath } from 'node:url'
 import { testDatabase, summary } from './cloud-fixtures'
-import { createApp } from '../src/app'
-import { createLogin } from '../src/auth'
-import { pgStore } from '../src/pg-store'
+import { createApp } from '../src/http/app'
+import { createLogin } from '../src/http/auth'
+import { pgStore } from '../src/data/pg-store'
 
 const clientId = 'invented.apps.googleusercontent.com'
 const accounts: Record<string, string> = { allowed: 'ana.pruebas@example.com', other: 'lucia.pruebas@example.com' }

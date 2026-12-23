@@ -1,12 +1,12 @@
 import type { AddressInfo } from 'node:net'
 import { afterEach, expect, it, vi } from 'vitest'
 import { createCloudApp } from '../src/cloud'
-import { pgDatabase } from '../src/db'
+import { pgDatabase } from '../src/data/db'
 import { summary, testDatabase } from './cloud-fixtures'
 
 // Everything here is invented. The app gets the test database instead of a server.
-vi.mock('../src/db', async (original) => {
-  const actual = await original<typeof import('../src/db')>()
+vi.mock('../src/data/db', async (original) => {
+  const actual = await original<typeof import('../src/data/db')>()
   return { ...actual, pgDatabase: vi.fn(actual.pgDatabase) }
 })
 

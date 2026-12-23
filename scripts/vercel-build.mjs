@@ -5,7 +5,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { securityHeaders } from '../apps/api/src/security.ts'
+import { securityHeaders } from '../apps/api/src/http/security.ts'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const web = resolve(process.argv[2] ?? join(root, 'apps/web/dist'))
@@ -29,7 +29,8 @@ await build({
   banner: { js: "import { createRequire } from 'node:module'\nconst require = createRequire(import.meta.url)" },
   logLevel: 'warning',
 })
-await cp(join(root, 'apps/api/migrations'), join(func, 'apps/api/migrations'), { recursive: true })
+// data/db.ts looks two folders up from itself; bundled, that is apps/, not apps/api/.
+await cp(join(root, 'apps/api/migrations'), join(func, 'apps/migrations'), { recursive: true })
 await cp(join(root, 'config.json'), join(func, 'config.json'))
 
 const json = (path, value) => writeFile(path, JSON.stringify(value, null, 2))

@@ -1,10 +1,10 @@
 import type { RequestHandler } from 'express'
 import { loadConfig } from '@harness-dashboard/collector'
 import { MIN_TOKEN_LENGTH } from '@harness-dashboard/shared'
-import { createApp } from './app'
-import { createLogin, googleVerifier, type TokenVerifier } from './auth'
-import { migrate, pgDatabase } from './db'
-import { pgStore } from './pg-store'
+import { createApp } from './http/app'
+import { createLogin, googleVerifier, type TokenVerifier } from './http/auth'
+import { migrate, pgDatabase } from './data/db'
+import { pgStore } from './data/pg-store'
 
 /**
  * The deployed app, from the environment: any Node host can serve it. It does not
