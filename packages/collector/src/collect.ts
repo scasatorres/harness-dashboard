@@ -20,6 +20,8 @@ interface LogFile {
   path: string
   size: number
   mtimeMs: number
+  /** When the file was created: a fork is always newer than its original. */
+  bornMs: number
 }
 
 async function entries(dir: string) {
@@ -49,7 +51,10 @@ async function discover(projectsDir: string): Promise<Map<string, Map<string, Lo
     if (!info) return
     const files = sessions.get(id) ?? new Map<string, LogFile>()
     // A relocated session can exist twice: keep the longest copy.
-    if ((files.get(key)?.size ?? -1) < info.size) files.set(key, { path, size: info.size, mtimeMs: info.mtimeMs })
+    if ((files.get(key)?.size ?? -1) < info.size) {
+      // Some file systems do not record the creation time.
+      files.set(key, { path, size: info.size, mtimeMs: info.mtimeMs, bornMs: info.birthtimeMs || info.mtimeMs })
+    }
     sessions.set(id, files)
   }
   for (const slug of await entries(projectsDir)) {
@@ -90,17 +95,22 @@ export async function collect(config: Config): Promise<CollectResult> {
   const skillNames = new Set(catalog.skills)
 
   const summaries = new Map((await readSummaries(config.dataDir)).map((s) => [s.id, s]))
-  // Forked sessions copy messages: each one belongs to a single log, "<session>/<part>".
+  const discovered = [...(await discover(join(config.claudeDir, 'projects')))]
+  const born = (files: Map<string, LogFile>) => Math.min(...[...files.values()].map((f) => f.bornMs))
+  discovered.sort((a, b) => born(a[1]) - born(b[1]) || a[0].localeCompare(b[0]))
+  const found = new Map(discovered)
+
+  // Forked sessions copy lines: each one belongs to a single log, "<session>/<part>".
   const owners = new Map<string, string>()
   for (const s of summaries.values()) {
-    for (const [key, p] of Object.entries(s.parts)) for (const m of p.messageIds) owners.set(m, `${s.id}/${key}`)
+    for (const [key, p] of Object.entries(s.parts)) {
+      // Outdated parts that can be read again give up their ids, to be assigned anew.
+      if (s.schemaVersion !== SCHEMA_VERSION && found.get(s.id)?.has(key)) continue
+      for (const id of [...p.messageIds, ...(p.invocationIds ?? [])]) owners.set(id, `${s.id}/${key}`)
+    }
   }
 
   const result: CollectResult = { sessions: 0, written: 0, skippedLines: 0, badLines: [], failedFiles: 0 }
-  const discovered = [...(await discover(join(config.claudeDir, 'projects')))]
-  const age = (files: Map<string, LogFile>) => Math.min(...[...files.values()].map((f) => f.mtimeMs))
-  discovered.sort((a, b) => age(a[1]) - age(b[1]))
-
   for (const [id, files] of discovered) {
     const previous = summaries.get(id)
     const outdated = previous?.schemaVersion !== SCHEMA_VERSION
@@ -116,10 +126,15 @@ export async function collect(config: Config): Promise<CollectResult> {
     for (const [key, file] of changed) {
       try {
         const log = `${id}/${key}`
-        const parsed = await parseLog(file.path, skillNames, (m) => (owners.get(m) ?? log) !== log)
+        const parsed = await parseLog(
+          file.path,
+          skillNames,
+          (m) => (owners.get(m) ?? log) !== log,
+          (origin) => origin !== id && (found.has(origin) || summaries.has(origin)),
+        )
         const agent = key === MAIN_AGENT ? MAIN_AGENT : ((await agentType(file.path)) ?? parsed.agent ?? 'desconocido')
         parts[key] = { size: file.size, mtimeMs: file.mtimeMs, agent, ...parsed.part }
-        for (const m of parsed.part.messageIds) owners.set(m, log)
+        for (const m of [...parsed.part.messageIds, ...parsed.part.invocationIds]) owners.set(m, log)
         if (key === MAIN_AGENT || !location) location = parsed
         result.badLines.push(...parsed.badLines.map((n) => `${file.path}:${n}`))
       } catch {

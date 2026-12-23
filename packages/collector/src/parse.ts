@@ -26,6 +26,8 @@ interface Invocation {
   day: string
   trace: Trace
   turn: number
+  /** Stable across copies of the log; null if the line carries no id. */
+  id: string | null
 }
 
 const SAFE_NAME = /^[\w.:-]{1,80}$/
@@ -80,9 +82,11 @@ export async function parseLog(
   path: string,
   catalog: Set<string>,
   isOwnedElsewhere: (id: string) => boolean = () => false,
+  /** True for a line copied from another session that is collected on its own. */
+  isCopiedFrom: (sessionId: string) => boolean = () => false,
 ): Promise<ParsedFile> {
   const buckets = new Map<string, UsageBucket>()
-  const messages = new Map<string, { day: string; model: string; usage: any }>()
+  const messages = new Map<string, { day: string; model: string; usage: any; copied: boolean }>()
   const invocations: Invocation[] = []
   const attributed = new Set<string>()
   const prs = new Map<string, PullRequest>()
@@ -124,6 +128,8 @@ export async function parseLog(
       if (!firstAt || iso < firstAt) firstAt = iso
       if (!lastAt || iso > lastAt) lastAt = iso
     }
+    const origin = str(entry.forkedFrom?.sessionId) ?? str(entry.sessionId)
+    const copied = origin !== null && isCopiedFrom(origin)
     cwd ??= str(entry.cwd)
     gitBranch ??= str(entry.gitBranch)
     agent ??= str(entry.attributionAgent)
@@ -145,7 +151,10 @@ export async function parseLog(
       const command = /^\s*(?:<command-message>[^<]*<\/command-message>\s*)?<command-name>\/([\w.:-]+)<\/command-name>/.exec(
         text,
       )?.[1]
-      if (command && day) invocations.push({ name: command, day, trace: 'command', turn })
+      if (command && day && !copied) {
+        const id = str(entry.forkedFrom?.messageUuid) ?? str(entry.uuid)
+        invocations.push({ name: command, day, trace: 'command', turn, id })
+      }
     } else if (entry.type === 'assistant') {
       const message = entry.message
       if (!message || typeof message !== 'object') {
@@ -153,19 +162,20 @@ export async function parseLog(
         continue
       }
       for (const block of Array.isArray(message.content) ? message.content : []) {
-        if (block?.type !== 'tool_use' || !day) continue
+        if (block?.type !== 'tool_use' || !day || copied) continue
+        const blockId = str(block.id)
         if (block.name === 'Skill' && SAFE_NAME.test(block.input?.skill ?? '')) {
-          invocations.push({ name: block.input.skill, day, trace: 'tool', turn })
+          invocations.push({ name: block.input.skill, day, trace: 'tool', turn, id: blockId })
         } else if (block.name === 'Read') {
           const name = skillFromPath(String(block.input?.file_path ?? ''))
-          if (name) invocations.push({ name, day, trace: 'read', turn })
+          if (name) invocations.push({ name, day, trace: 'read', turn, id: blockId })
         }
       }
       const id = str(message.id)
       if (message.usage && str(message.model) && message.model !== '<synthetic>') {
         if (!id || !day) badLines.push(lineNumber)
         // Repeated once per content block: the last copy wins.
-        else messages.set(id, { day, model: message.model, usage: message.usage })
+        else messages.set(id, { day, model: message.model, usage: message.usage, copied })
       }
     }
   }
@@ -173,8 +183,8 @@ export async function parseLog(
   if (pendingBad !== null && !(await endsWithoutNewline(path))) badLines.push(pendingBad)
 
   const messageIds: string[] = []
-  for (const [id, { day, model, usage }] of messages) {
-    if (isOwnedElsewhere(id)) continue
+  for (const [id, { day, model, usage, copied }] of messages) {
+    if (copied || isOwnedElsewhere(id)) continue
     messageIds.push(id)
     const input = count(usage.input_tokens)
     const cacheRead = count(usage.cache_read_input_tokens)
@@ -200,13 +210,16 @@ export async function parseLog(
     b.webSearches += count(usage.server_tool_use?.web_search_requests)
   }
 
+  const own = invocations.filter((i) => i.id === null || !isOwnedElsewhere(i.id))
+
   return {
     part: {
       firstAt,
       lastAt,
       usage: [...buckets.values()],
-      skills: skillEvents(invocations, catalog, attributed),
+      skills: skillEvents(own, catalog, attributed),
       messageIds,
+      invocationIds: [...new Set(own.flatMap((i) => i.id ?? []))],
       skippedLines: badLines.length,
       aiTitle,
       customTitle,
@@ -238,7 +251,8 @@ function skillEvents(invocations: Invocation[], catalog: Set<string>, attributed
   for (const t of turns.values()) {
     const key = `${t.day}|${t.name}`
     const event = events.get(key) ?? { name: t.name, day: t.day, uses: 0 }
-    event.uses += Math.max(t.tool, t.command, t.read)
+    // A skill file read in several pieces is still one use.
+    event.uses += Math.max(t.tool, t.command, Math.min(t.read, 1))
     events.set(key, event)
   }
   return [...events.values()]

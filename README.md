@@ -57,7 +57,8 @@ Las skills obligatorias se declaran en `config.json`. Los precios, con su fecha,
 
 ## Criterios de cálculo
 
-- Cada mensaje cuenta una vez (`message.id`).
+- Cada mensaje cuenta una vez (`message.id`), igual que cada uso de una skill. En una sesión bifurcada, lo copiado pertenece a la original: se reconoce por el identificador de sesión de la línea y, si no, por la fecha de creación del archivo.
+- El estado de una skill solo mira sesiones reales, sin pruebas.
 - Las sesiones en carpetas temporales o de borrador son «Pruebas» y quedan ocultas por defecto.
 - Un worktree borrado llamado `<repo>-<algo>`, junto a `<repo>` y en una rama distinta de `main`, se agrupa con `<repo>`.
 - Las skills precargadas por un agente no cuentan como uso.

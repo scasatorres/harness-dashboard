@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export interface TokenCounts {
   input: number
@@ -50,6 +50,8 @@ export interface SessionPart {
   usage: UsageBucket[]
   skills: SkillEvent[]
   messageIds: string[]
+  /** Lines and tool calls behind `skills`, so copies in forked sessions count once. */
+  invocationIds: string[]
   skippedLines: number
   aiTitle: string | null
   customTitle: string | null
@@ -199,8 +201,16 @@ export interface SessionRow extends Amount {
   unattributedUsd: number
 }
 
+/** `tokens`, `costUsd` and the like cover the whole session, whatever the period. */
+export interface SessionListRow extends SessionRow {
+  /** Spend inside the filtered period only; null if nothing of it could be priced. */
+  periodCostUsd: number | null
+  /** First local day of the period with activity. */
+  periodFirstDay: string
+}
+
 export interface SessionsResponse extends ResponseContext {
-  sessions: SessionRow[]
+  sessions: SessionListRow[]
 }
 
 export interface SessionAgentRow extends Amount {

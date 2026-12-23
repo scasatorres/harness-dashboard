@@ -13,7 +13,7 @@ let server: Server
 let port: number
 
 const summary = (id: string, isTest: boolean): SessionSummary => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id,
   project: isTest ? 'Pruebas' : 'demo',
   projectFromGit: false,
@@ -42,6 +42,7 @@ const summary = (id: string, isTest: boolean): SessionSummary => ({
       ],
       skills: [],
       messageIds: [],
+      invocationIds: [],
       skippedLines: 0,
       aiTitle: 'Invented title',
       customTitle: null,

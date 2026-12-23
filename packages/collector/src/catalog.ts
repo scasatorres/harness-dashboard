@@ -53,6 +53,18 @@ export function preloadedSkills(markdown: string): string[] {
   return [...inline, ...items].map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean)
 }
 
+/**
+ * Catalog names meant by a skill in an agent's frontmatter: the agent's own
+ * plugin first, then the exact name, then any plugin that has it (if several do,
+ * which one is preloaded cannot be known).
+ */
+function installedNames(name: string, prefix: string, skills: Set<string>): string[] {
+  if (prefix && skills.has(prefix + name)) return [prefix + name]
+  if (skills.has(name)) return [name]
+  const matches = [...skills].filter((s) => s.endsWith(`:${name}`))
+  return matches.length > 0 ? matches : [name]
+}
+
 export async function readInstalledCatalog(claudeDir: string): Promise<Catalog> {
   const skills = new Set((await skillDirs(join(claudeDir, 'skills'), 1)).map((d) => basename(d)))
   const agentDirs: { dir: string; prefix: string }[] = [{ dir: join(claudeDir, 'agents'), prefix: '' }]
@@ -74,8 +86,10 @@ export async function readInstalledCatalog(claudeDir: string): Promise<Catalog> 
   const preloadedBy: Record<string, string[]> = {}
   for (const { dir, prefix } of agentDirs) {
     for (const file of (await list(dir)).filter((f) => f.endsWith('.md')).sort()) {
-      for (const skill of preloadedSkills((await text(join(dir, file))) ?? '')) {
-        ;(preloadedBy[skill] ??= []).push(prefix + file.slice(0, -3))
+      for (const name of preloadedSkills((await text(join(dir, file))) ?? '')) {
+        for (const skill of installedNames(name, prefix, skills)) {
+          ;(preloadedBy[skill] ??= []).push(prefix + file.slice(0, -3))
+        }
       }
     }
   }

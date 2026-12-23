@@ -14,6 +14,7 @@ import type {
   ResponseContext,
   SessionAgentRow,
   SessionDetailResponse,
+  SessionListRow,
   SessionRow,
   SessionSummary,
   SessionsResponse,
@@ -62,6 +63,8 @@ export function firstDay(sessions: SessionSummary[]): string | null {
   for (const s of sessions) for (const d of activeDays(s)) if (!first || d < first) first = d
   return first
 }
+
+export const realSessions = (sessions: SessionSummary[]) => sessions.filter((s) => !s.isTest)
 
 export function daysOfData(sessions: SessionSummary[], now: Date): number {
   const first = firstDay(sessions)
@@ -183,7 +186,7 @@ function select(all: SessionSummary[], filters: Filters, now: Date): Selection {
         sharePercentage: allCost === 0 ? 0 : (testCost / allCost) * 100,
       },
       skipped: { lines, sessions: damaged },
-      daysOfData: daysOfData(all, now),
+      daysOfData: daysOfData(realSessions(all), now),
     },
   }
 }
@@ -327,7 +330,7 @@ export function buildSkills(
   const selection = select(all, filters, now)
   const inPeriod = countSkills(selection.sessions, selection.start)
   // Status looks at every project, whatever the filters say, and never at tests.
-  const real = all.filter((s) => !s.isTest)
+  const real = realSessions(all)
   const recent = countSkills(real, periodStart('30d', now))
   const lastUsed = new Map<string, string>()
   for (const s of filters.includeTests ? all : real) {
@@ -395,9 +398,14 @@ export function sessionRow(session: SessionSummary): SessionRow {
 
 export function buildSessions(all: SessionSummary[], filters: Filters, now = new Date()): SessionsResponse {
   const selection = select(all, filters, now)
+  const rows: SessionListRow[] = selection.sessions.map((s) => ({
+    ...sessionRow(s),
+    periodCostUsd: totalOf(selection.buckets(s), selection.extras([s])).costUsd,
+    periodFirstDay: activeDays(s).filter((d) => d >= selection.start).sort()[0]!,
+  }))
   return {
     ...selection.context,
-    sessions: selection.sessions.map(sessionRow).sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '')),
+    sessions: rows.sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '')),
   }
 }
 

@@ -9,6 +9,7 @@ import {
   firstDay,
   hasActivity,
   localDay,
+  realSessions,
   type Amount,
   type Catalog,
   type Filters,
@@ -103,13 +104,14 @@ export function renderDigest(
   if (skills.daysOfData < skills.reviewWindowDays) {
     // A day counter would change the note every day without any new data.
     out.push(
-      `Datos insuficientes para proponer retiradas: hacen falta ${skills.reviewWindowDays} días y hay datos desde ${firstDay(sessions) ?? 'hoy'}.`,
+      `Datos insuficientes para proponer retiradas: hacen falta ${skills.reviewWindowDays} días y hay datos desde ${firstDay(realSessions(sessions)) ?? 'hoy'}.`,
     )
   }
 
   const top = buildSessions(sessions, filters('30d'), now)
-    .sessions.filter((s) => s.costUsd !== null)
-    .sort((a, b) => b.costUsd! - a.costUsd!)
+    // Only what was spent inside the period, not the whole life of the session.
+    .sessions.filter((s) => (s.periodCostUsd ?? 0) > 0)
+    .sort((a, b) => b.periodCostUsd! - a.periodCostUsd!)
     .slice(0, 5)
   out.push(
     '',
@@ -117,7 +119,7 @@ export function renderDigest(
     '',
     table(
       ['Fecha', 'Proyecto', 'Coste'],
-      top.map((s) => [s.startedAt ? localDay(new Date(s.startedAt)) : 'sin fecha', s.project, usd(s.costUsd)]),
+      top.map((s) => [s.periodFirstDay, s.project, usd(s.periodCostUsd)]),
     ),
     '',
   )

@@ -53,7 +53,7 @@ describe('quota', () => {
 
 describe('skill status', () => {
   const session = (days: string[], isTest = false): SessionSummary => ({
-    schemaVersion: 2,
+    schemaVersion: 3,
     id: days.join(),
     project: 'demo',
     projectFromGit: false,
@@ -68,6 +68,7 @@ describe('skill status', () => {
         usage: [],
         skills: days.map((day) => ({ name: 'used', day, uses: 1 })),
         messageIds: [],
+      invocationIds: [],
         skippedLines: 0,
         aiTitle: null,
         customTitle: null,
