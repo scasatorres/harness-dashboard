@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { PERIOD_LABEL, filters } from '../composables/filters'
 import { useMedia } from '../composables/media'
 import { useMeta } from '../composables/meta'
+import AppIcon from './AppIcon.vue'
 
 const meta = useMeta()
 const periods = Object.keys(PERIOD_LABEL) as Period[]
@@ -31,12 +32,15 @@ watch(mobile, (value) => (open.value = !value))
           <span>{{ PERIOD_LABEL[period] }}</span>
         </label>
       </fieldset>
-      <label>
+      <label class="field">
         <span class="vh">Proyecto</span>
-        <select v-model="filters.project">
-          <option :value="null">Todos los proyectos</option>
-          <option v-for="project in projects" :key="project" :value="project">{{ project }}</option>
-        </select>
+        <span class="select">
+          <select v-model="filters.project">
+            <option :value="null">Todos los proyectos</option>
+            <option v-for="project in projects" :key="project" :value="project">{{ project }}</option>
+          </select>
+          <AppIcon name="chevron" />
+        </span>
       </label>
       <label class="switch">
         <input v-model="filters.includeTests" type="checkbox" role="switch" />

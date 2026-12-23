@@ -18,6 +18,8 @@
   --k3: #2a2520;
   --ok: #46663a;
   --warn-bg: #f3e6c6;
+  /* Follows --ink, so it serves both themes. */
+  --hover: color-mix(in srgb, var(--ink) 7%, transparent);
   color-scheme: light;
   --serif: "Source Serif 4",Charter,Georgia,serif;
   --sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -81,6 +83,7 @@
   --color-none: var(--none);
   --color-ok: var(--ok);
   --color-warn-bg: var(--warn-bg);
+  --color-hover: var(--hover);
   --font-serif: var(--serif);
   --font-sans: var(--sans);
 }

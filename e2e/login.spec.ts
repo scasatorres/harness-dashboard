@@ -41,6 +41,7 @@ async function open(page: Page, path = '/') {
   await page.goto(url + path)
 }
 const google = (page: Page) => page.getByRole('button', { name: 'Iniciar sesión con Google' })
+const userMenu = (page: Page) => page.getByRole('button', { name: 'Menú de usuario' })
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Secciones' })
 
 async function nothingShown(page: Page) {
@@ -81,6 +82,8 @@ for (const width of [375, 1280]) {
       await fits(page)
       await page.screenshot({ path: `e2e/.screens/panel-${scheme}-${width}.png`, fullPage: true })
 
+      await userMenu(page).focus()
+      await page.keyboard.press('Enter')
       await page.getByRole('button', { name: 'Cerrar sesión' }).focus()
       await page.keyboard.press('Enter')
       await expect(page.getByText('Has cerrado la sesión.')).toBeVisible()
@@ -128,10 +131,32 @@ test('a failed sign-out keeps the panel and says so', async ({ page }) => {
   await google(page).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Resumen' })).toBeVisible()
   await page.route('**/api/session', (route) => route.abort())
+  await userMenu(page).click()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page.getByRole('alert')).toContainText('No se ha podido cerrar la sesión')
   await expect(nav(page)).toBeVisible()
 })
+
+// An ellipsis leaves the text in the page, so only the widths tell.
+for (const [state, syncedAt] of [
+  ['before the first delivery', null],
+  ['with a delivery from a previous year', '2024-09-28T23:58:00'],
+] as const) {
+  test(`the whole time fits in the refresh button at 375px ${state}`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.route('**/api/meta', async (route) => {
+      const response = await route.fetch()
+      const body = await response.json()
+      await route.fulfill({ response, json: response.ok() ? { ...body, syncedAt } : body })
+    })
+    await open(page)
+    await google(page).click()
+    const value = page.locator('.refresh b')
+    await expect(value).toHaveText(syncedAt ? /2024/ : 'todavía ninguna')
+    expect(await value.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    await fits(page)
+  })
+}
 
 test('a blocked Google script is explained and can be retried', async ({ page }) => {
   await page.route('https://accounts.google.com/**', (route) => route.abort())
@@ -150,6 +175,9 @@ test('the local panel has no login and asks nothing of third parties', async ({ 
   for (const path of ['/', '/agentes', '/skills', '/sesiones']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // Open, so that a hidden option could not pass as absent.
+    await userMenu(page).click()
+    await expect(page.getByRole('radio', { name: 'Sistema' })).toBeVisible()
     await expect(page.getByRole('button', { name: /Cerrar sesión|Google/ })).toHaveCount(0)
     await expect(page.locator('script[src*="google"]')).toHaveCount(0)
   }

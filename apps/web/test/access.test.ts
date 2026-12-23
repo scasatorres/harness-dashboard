@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import App from '../src/App.vue'
@@ -11,7 +11,7 @@ const json = (body: object, status = 200) => new Response(JSON.stringify(body), 
 
 // A stand-in for the server and for Google's script.
 let signedIn = false
-let answer: (method: string, url: string) => Response | undefined
+let answer: (method: string, url: string) => Response | Promise<Response> | undefined
 let google: (value: { credential: string }) => void
 let requests: string[] = []
 
@@ -57,6 +57,8 @@ async function open(path = '/skills') {
   await settle()
   return { app, router }
 }
+const signOutOption = (app: VueWrapper) => app.get('button.out')
+const refresh = (app: VueWrapper) => app.get('header button.refresh')
 const settle = async () => {
   for (let i = 0; i < 5; i++) {
     await flushPromises()
@@ -69,12 +71,16 @@ describe('access to the deployed copy', () => {
     const { app, router } = await open()
     expect(app.get('h1').text()).toBe('Entra para ver tu panel')
     expect(app.find('nav').exists()).toBe(false)
+    expect(app.find('button.refresh').exists()).toBe(false)
+    expect(app.text()).not.toContain('Cerrar sesión')
+    expect(app.findAll('input[name="theme"]')).toHaveLength(3)
     expect(requests).toEqual(['GET /api/session'])
     google({ credential: 'invented' })
     await settle()
     expect(app.find('nav').exists()).toBe(true)
     expect(app.text()).toContain('Cerrar sesión')
-    expect(app.text()).toContain('Última sincronización: todavía ninguna.')
+    expect(refresh(app).attributes('aria-label')).toBe('Actualizar. Última sincronización: todavía ninguna')
+    expect(refresh(app).text()).toContain('todavía ninguna')
     expect(app.text()).toContain('Todavía no ha llegado ningún dato')
     expect(router.currentRoute.value.path).toBe('/skills')
     app.unmount()
@@ -94,10 +100,11 @@ describe('access to the deployed copy', () => {
     signedIn = true
     const { app } = await open()
     filters.project = 'demo'
-    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
+    await signOutOption(app).trigger('click')
     await settle()
     expect(app.text()).toContain('Has cerrado la sesión.')
-    expect(app.text()).not.toContain('sincronización')
+    expect(app.text().toLowerCase()).not.toContain('sincronización')
+    expect(app.find('button.refresh').exists()).toBe(false)
     expect(filters.project).toBeNull()
 
     google({ credential: 'invented' })
@@ -110,35 +117,81 @@ describe('access to the deployed copy', () => {
     again.app.unmount()
   })
 
-  it('asks for the data again on «Actualizar»', async () => {
+  it('asks for the data again on the refresh button', async () => {
     signedIn = true
     const { app } = await open()
     const asked = () => requests.filter((r) => r === 'GET /api/meta').length
     const before = asked()
-    await app.findAll('button.link').find((b) => b.text() === 'Actualizar')!.trigger('click')
+    await refresh(app).trigger('click')
+    expect(refresh(app).attributes('aria-busy')).toBe('true')
     await settle()
     expect(asked()).toBe(before + 1)
+    expect(refresh(app).attributes('aria-busy')).toBeUndefined()
     app.unmount()
   })
 
-  it('says that signing out failed and stays in', async () => {
+  it('says that signing out failed, focuses the menu button and can retry', async () => {
     signedIn = true
-    answer = (method) => (method === 'DELETE' ? json({}, 500) : undefined)
+    let fail = true
+    let release = (_response: Response) => {}
+    answer = (method) =>
+      method === 'DELETE' && fail ? new Promise<Response>((done) => (release = done)) : undefined
     const { app } = await open()
-    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
+    await signOutOption(app).trigger('click')
+    expect(signOutOption(app).text()).toBe('Cerrando sesión…')
+    release(json({}, 500))
     await settle()
-    expect(app.text()).toContain('No se ha podido cerrar la sesión.')
+    const notice = app.get('[role="alert"].signout-failed')
+    expect(notice.text()).toContain('No se ha podido cerrar la sesión.')
+    expect(document.activeElement).toBe(app.get('button.user').element)
+    expect(signOutOption(app).text()).toBe('Cerrar sesión')
     expect(app.find('nav').exists()).toBe(true)
+
+    fail = false
+    await notice.get('button').trigger('click')
+    await settle()
+    expect(app.text()).toContain('Has cerrado la sesión.')
     app.unmount()
   })
 
-  it('asks for nothing of Google on the local panel', async () => {
-    delete window.google
-    answer = (_method, url) =>
-      url === '/api/session' ? json({ mode: 'local' }) : url === '/api/meta' ? json({ sessionCount: 0 }) : json({})
+  it('keeps the theme chosen in the menu', async () => {
     const { app } = await open()
-    expect(app.text()).not.toContain('Cerrar sesión')
+    await app.get('input[name="theme"][value="dark"]').setValue(true)
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(localStorage.getItem('hd-theme')).toBe('dark')
+    await app.get('input[name="theme"][value="system"]').setValue(true)
+    expect(document.documentElement.dataset.theme).toBeUndefined()
+    app.unmount()
+  })
+
+  it('shows the last collection on the local panel and nothing of Google', async () => {
+    delete window.google
+    let collectedAt: string | null = null
+    answer = (_method, url) =>
+      url === '/api/session'
+        ? json({ mode: 'local' })
+        : url === '/api/meta'
+          ? json({ sessionCount: 0, collectedAt, projects: [] })
+          : json({})
+    const { app } = await open()
+    expect(refresh(app).attributes('aria-label')).toBe('Actualizar. Última recogida: todavía ninguna')
+    collectedAt = new Date().toISOString()
+    await refresh(app).trigger('click')
+    await settle()
+    expect(refresh(app).attributes('aria-label')).toMatch(/^Actualizar\. Última recogida: .*\d\d:\d\d$/)
+    expect(app.find('button.out').exists()).toBe(false)
+    expect(app.findAll('input[name="theme"]')).toHaveLength(3)
     expect(document.querySelector('script[src*="google"]')).toBeNull()
+    app.unmount()
+  })
+
+  it('has no refresh button when the panel cannot be reached', async () => {
+    answer = () => json({}, 500)
+    Object.defineProperty(window.location, 'hostname', { value: 'panel.example.com', configurable: true })
+    const { app } = await open()
+    expect(app.text()).toContain('No se puede conectar con el panel')
+    expect(app.find('button.refresh').exists()).toBe(false)
+    expect(app.find('button.user').exists()).toBe(true)
     app.unmount()
   })
 })

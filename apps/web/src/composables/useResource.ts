@@ -13,6 +13,9 @@ const requested = ref(0)
 /** Reloads every resource on screen now. */
 export const refreshNow = () => void requested.value++
 
+/** Requests of any resource still waiting for their answer. */
+export const pending = ref(0)
+
 export interface Resource<T> {
   data: T | null
   /** Set when the last request failed; `data` may still hold the previous answer. */
@@ -34,6 +37,7 @@ export function useResource<T>(url: MaybeRefOrGetter<string | null>, { keep = tr
     const target = toValue(url)
     const request = ++latest
     if (target === null) return
+    pending.value++
     try {
       const value = await getJson<T>(target)
       if (request !== latest) return
@@ -44,6 +48,8 @@ export function useResource<T>(url: MaybeRefOrGetter<string | null>, { keep = tr
       // Figures of other filters must not pass for the chosen ones.
       if (answer.value?.url !== target) answer.value = null
       error.value = cause as Error
+    } finally {
+      pending.value--
     }
   }
 

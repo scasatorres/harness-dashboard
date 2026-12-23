@@ -1,17 +1,13 @@
 @layer components {
-  .theme,.btn,select,input[type=search] {
+  .btn,select,input[type=search] {
     min-height: 44px;
     border: 1px solid var(--control);
     background: var(--surface);
     border-radius: 10px;
     padding: 0 .875rem;
   }
-  .theme,.btn {
+  .btn {
     cursor: pointer;
-  }
-  .theme {
-    margin-left: auto;
-    font-size: .875rem;
   }
   .btn {
     background: var(--accent);
@@ -435,8 +431,13 @@
     color: var(--ink);
     border-left: 3px solid transparent;
   }
-  .sessions a:hover {
-    background: var(--surface);
+  @media (hover:hover) {
+    .sessions a:hover {
+      background: var(--hover);
+    }
+    .sessions a:hover .st {
+      color: var(--accent);
+    }
   }
   .sessions a[aria-current] {
     background: var(--surface);
@@ -718,22 +719,6 @@
       animation: none;
     }
   }
-  /* Sync note and sign out share one row. */
-  .session {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-top: .5rem;
-  }
-  .session p {
-    margin: 0;
-  }
-  .session .actions {
-    margin-left: auto;
-    display: flex;
-    white-space: nowrap;
-  }
   .link[aria-disabled=true] {
     color: var(--muted);
     cursor: default;
@@ -758,5 +743,243 @@
     background: var(--surface);
     color: var(--ink);
     border-color: var(--control);
+  }
+  svg.i {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .refresh,.user {
+    min-height: 44px;
+    border: 1px solid var(--control);
+    background: var(--surface);
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+  }
+  .refresh {
+    gap: .55rem;
+    padding: .2rem .75rem .2rem .65rem;
+    min-width: 0;
+    text-align: left;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .refresh span {
+    min-width: 0;
+  }
+  .refresh small,.refresh b {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .refresh small {
+    font-size: .75rem;
+    color: var(--muted);
+  }
+  /* A date with its year takes a second line on a phone rather than being cut. */
+  .refresh b {
+    font-size: .875rem;
+    font-weight: 600;
+    white-space: normal;
+  }
+  .refresh[aria-busy=true] svg {
+    animation: spin .8s linear infinite;
+  }
+  .user {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+    flex: none;
+  }
+  .user[aria-expanded=true] {
+    border-color: var(--accent);
+  }
+  .menu {
+    position: absolute;
+    inset: auto;
+    top: 3.625rem;
+    right: max(1rem, calc((100% - 72rem) / 2 + 1.25rem));
+    margin: 0;
+    width: 15rem;
+    padding: .5rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--control);
+    border-radius: 14px;
+  }
+  .menu fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .menu legend {
+    font-size: .875rem;
+    color: var(--muted);
+    padding: .25rem .625rem;
+  }
+  .opt,.out {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-height: 44px;
+    padding: 0 .625rem;
+    cursor: pointer;
+  }
+  .opt {
+    border-radius: 10px;
+    position: relative;
+  }
+  .opt input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .opt .tick {
+    margin-left: auto;
+    visibility: hidden;
+    color: var(--accent);
+  }
+  .opt:has(:checked) {
+    font-weight: 600;
+  }
+  .opt:has(:checked) .tick {
+    visibility: visible;
+  }
+  .opt:has(:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .out {
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: none;
+    margin-top: .5rem;
+    text-align: left;
+  }
+  .out[aria-disabled=true] {
+    color: var(--muted);
+    cursor: default;
+  }
+  .signout-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+  }
+  .signout-failed p {
+    margin: 0;
+  }
+  /* Selects: own chevron inside the border, with room reserved for it. */
+  .field {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .field > span:first-child {
+    white-space: nowrap;
+  }
+  .select {
+    position: relative;
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .select select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    max-width: 22rem;
+    min-width: 0;
+    padding: 0 2.5rem 0 .875rem;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .select svg {
+    position: absolute;
+    right: .75rem;
+    top: 50%;
+    translate: 0 -50%;
+    pointer-events: none;
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .frow > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .filters summary > span:first-child {
+    flex: none;
+  }
+  .fsum {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  /* Without a pointer the hover would stick after a tap. */
+  @media (hover:hover) {
+    .refresh:hover,.user:hover,.select select:hover,.seg label:hover input:not(:checked) + span,.filters summary:hover,.btn.more:hover,.btn.plainbtn:hover {
+      background-color: color-mix(in srgb, var(--ink) 7%, var(--surface));
+    }
+    .opt:hover,.out:hover,.bar:hover {
+      background: var(--hover);
+    }
+  }
+  .btn:hover {
+    filter: brightness(1.08);
+  }
+  .sh a:hover,.back:hover,.link:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+  .switch:hover .track {
+    border-color: var(--ink);
+  }
+  .rank > li {
+    border-radius: 4px;
+  }
+  @media (hover:hover) {
+    .rank > li:hover {
+      background: var(--hover);
+    }
+  }
+  @media (max-width:759px) {
+    .refresh {
+      gap: .3rem;
+      padding: .2rem .375rem;
+    }
+    .refresh b {
+      font-size: .8125rem;
+    }
+    .menu {
+      right: 1rem;
+    }
+  }
+  @media (max-width:359px) {
+    .refresh svg {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .refresh[aria-busy=true] svg {
+      animation: none;
+      opacity: .4;
+    }
   }
 }

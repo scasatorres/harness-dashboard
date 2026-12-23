@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SkillsResponse } from '@harness-dashboard/shared'
 import { computed, ref } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import ContextNotes from '../components/ContextNotes.vue'
 import EmptyFiltered from '../components/EmptyFiltered.vue'
 import FilterBar from '../components/FilterBar.vue'
@@ -57,13 +58,16 @@ const lastUsed = (day: string | null) => (day ? formatDay(day) : 'nunca')
       <section aria-labelledby="chosen-title">
         <div class="sh">
           <h2 id="chosen-title">Skills que se eligen</h2>
-          <label>
-            Ordenar por
-            <select v-model="sort">
-              <option value="most">Más usadas</option>
-              <option value="least">Menos usadas</option>
-              <option value="name">Nombre</option>
-            </select>
+          <label class="field">
+            <span>Ordenar por</span>
+            <span class="select">
+              <select v-model="sort">
+                <option value="most">Más usadas</option>
+                <option value="least">Menos usadas</option>
+                <option value="name">Nombre</option>
+              </select>
+              <AppIcon name="chevron" />
+            </span>
           </label>
         </div>
         <p v-if="chosen.length === 0" class="empty small">No hay skills instaladas ni usadas, aparte de las obligatorias.</p>

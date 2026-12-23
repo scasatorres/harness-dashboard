@@ -2,6 +2,20 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.8.0 - 2026-12-23
+
+### Cambios
+
+- La cabecera cabe en una fila: marca, secciones con icono, botón de actualizar y menú de usuario. En el móvil, las secciones siguen abajo.
+- El botón de actualizar muestra la hora del último envío (en la nube) o de la última recogida (en local). Sustituye a la nota «Última sincronización» y al enlace «Actualizar».
+- El tema (sistema, claro u oscuro) y «Cerrar sesión» están en el menú de usuario.
+- Los desplegables tienen su flecha dentro del borde y recortan los nombres largos.
+- Las secciones se separan con una línea y lo que se puede pulsar cambia al pasar el cursor.
+
+### Qué tienes que hacer
+
+- Si usas el panel local, vuelve a arrancarlo con `npm start`. La copia en la nube se publica como siempre.
+
 ## 0.7.0 - 2026-12-23
 
 ### Novedades
