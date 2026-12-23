@@ -3,7 +3,7 @@ import type { MetaResponse } from '@harness-dashboard/shared'
 import { provide, ref } from 'vue'
 import { META } from '../composables/meta'
 import { isCloud, signOut } from '../composables/session'
-import { useResource } from '../composables/useResource'
+import { refreshNow, useResource } from '../composables/useResource'
 import SyncNote from './SyncNote.vue'
 
 /** The screens and their data: removed as soon as there is no session. */
@@ -31,9 +31,12 @@ async function leave() {
 <template>
   <div :class="{ session: isCloud }">
     <SyncNote :synced-at="metaData?.syncedAt" />
-    <button v-if="isCloud" type="button" class="link" :aria-disabled="leaving" @click="leave">
-      {{ leaving ? 'Cerrando sesión…' : 'Cerrar sesión' }}
-    </button>
+    <span v-if="isCloud" class="actions">
+      <button type="button" class="link" @click="refreshNow">Actualizar</button>
+      <button type="button" class="link" :aria-disabled="leaving" @click="leave">
+        {{ leaving ? 'Cerrando sesión…' : 'Cerrar sesión' }}
+      </button>
+    </span>
   </div>
   <div v-if="failed" role="alert" class="notice">
     <strong>No se ha podido cerrar la sesión.</strong> Sigue abierta en este navegador. Comprueba tu conexión y pulsa

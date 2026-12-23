@@ -425,8 +425,8 @@ if confirm "¿Envío ahora las cifras y los títulos de tus sesiones a $PUBLIC_U
   say "Recarga la web: deben aparecer tus datos."
   pause
 
-  stage "Envío automático cada minuto"
-  say "Instala un agente de launchd que recoge y envía cada 60 s, también tras reiniciar."
+  stage "Envío automático cada 15 minutos"
+  say "Instala un agente de launchd que recoge y envía cada 15 minutos, también tras reiniciar."
   note "Para quitarlo: npm run service:uninstall"
   if confirm "¿Lo activo?"; then npm run service:install; else note "Más tarde: npm run service:install"; fi
   pause

@@ -33,6 +33,17 @@ resource "neon_project" "this" {
   database_name             = "harness"
   database_user             = "harness"
   history_retention_seconds = var.history_retention_seconds
+
+  # The smallest size, without autoscaling: the free plan counts size by time awake.
+  primary_compute = {
+    autoscaling_limit_min_cu = 0.25
+    autoscaling_limit_max_cu = 0.25
+  }
+
+  # Replacing the project would delete the database: stop the plan instead.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 # Read on each run and never stored: it holds the password.

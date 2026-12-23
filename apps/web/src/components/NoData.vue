@@ -39,7 +39,7 @@ const reload = () => window.location.reload()
         {{ ' ' }}<span role="status" class="note">{{ copied }}</span>
       </li>
     </ol>
-    <p>Las cifras aparecerán aquí en menos de un minuto.</p>
+    <p>Cuando termine el envío, pulsa «Comprobar ahora».</p>
     <button type="button" class="btn" @click="reload">Comprobar ahora</button>
   </div>
   <div v-else class="empty">

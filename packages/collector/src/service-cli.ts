@@ -10,7 +10,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile)
 try {
   if (process.argv[2] === 'install') {
     const { plist, logFile } = await installService()
-    console.log(`Servicio instalado: recoge y envía cada minuto.\nArchivo: ${plist}\nRegistro: ${logFile}`)
+    console.log(`Servicio instalado: recoge y envía cada 15 minutos.\nArchivo: ${plist}\nRegistro: ${logFile}`)
   } else if (process.argv[2] === 'uninstall') {
     console.log((await uninstallService()) ? 'Servicio desinstalado.' : 'No había ningún servicio instalado.')
   } else {

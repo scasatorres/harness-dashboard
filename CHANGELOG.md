@@ -2,6 +2,18 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.6.0 - 2026-12-23
+
+### Cambios
+
+- Para gastar menos cuota gratuita de Neon, tu Mac envía cada 15 minutos en vez de cada minuto.
+- La web en la nube ya no consulta cada 30 segundos: lo hace al abrirla, al volver a ella, con el botón «Actualizar» y cada 15 minutos mientras está visible. El panel local no cambia.
+- La base de datos queda fija en 0,25 CU.
+
+### Qué tienes que hacer
+
+- Ejecuta `./scripts/deploy-wizard.sh`: aplica la infraestructura y publica. Responde que sí a enviar y a activar el servicio para que pase a 15 minutos (o ejecuta `npm run service:install`). En el plan de Terraform, `neon_project` debe cambiar, nunca sustituirse: si lo intentara, Terraform se detiene.
+
 ## 0.5.1 - 2026-12-23
 
 ### Añadido

@@ -94,7 +94,7 @@ describe('access to the deployed copy', () => {
     signedIn = true
     const { app } = await open()
     filters.project = 'demo'
-    await app.get('button.link').trigger('click')
+    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
     await settle()
     expect(app.text()).toContain('Has cerrado la sesión.')
     expect(app.text()).not.toContain('sincronización')
@@ -110,11 +110,22 @@ describe('access to the deployed copy', () => {
     again.app.unmount()
   })
 
+  it('asks for the data again on «Actualizar»', async () => {
+    signedIn = true
+    const { app } = await open()
+    const asked = () => requests.filter((r) => r === 'GET /api/meta').length
+    const before = asked()
+    await app.findAll('button.link').find((b) => b.text() === 'Actualizar')!.trigger('click')
+    await settle()
+    expect(asked()).toBe(before + 1)
+    app.unmount()
+  })
+
   it('says that signing out failed and stays in', async () => {
     signedIn = true
     answer = (method) => (method === 'DELETE' ? json({}, 500) : undefined)
     const { app } = await open()
-    await app.get('button.link').trigger('click')
+    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
     await settle()
     expect(app.text()).toContain('No se ha podido cerrar la sesión.')
     expect(app.find('nav').exists()).toBe(true)

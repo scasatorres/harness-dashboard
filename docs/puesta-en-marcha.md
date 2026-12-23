@@ -1,6 +1,6 @@
 # Puesta en marcha de tu copia en la nube
 
-Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras con tu cuenta de Google y tu Mac envía cada minuto lo que cambia. Las dos cuentas tienen plan gratuito (Vercel Hobby es solo para uso no comercial); comprueba sus límites al crearlas.
+Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras con tu cuenta de Google y tu Mac envía cada 15 minutos lo que cambia. Las dos cuentas tienen plan gratuito (Vercel Hobby es solo para uso no comercial); comprueba sus límites al crearlas.
 
 **Las claves no se pegan en un chat ni se guardan en el repositorio.** Se escriben en la terminal y viven en variables de entorno de esa sesión.
 
@@ -100,7 +100,7 @@ Guarda la dirección en `.env`, en la raíz del repositorio (Git lo ignora), y p
 echo 'HARNESS_DASHBOARD_SYNC_URL=https://<nombre>.vercel.app' >> .env
 npm run setup             # si aún no capturabas la cuota
 npm run sync
-npm run service:install   # recoge y envía cada 60 s, también tras reiniciar
+npm run service:install   # recoge y envía cada 15 minutos, también tras reiniciar
 ```
 
 El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashboard.sync.plist`). Su registro, `service.log`, está en la carpeta de datos. El token no se copia al agente: se lee del archivo en cada envío. Repite `service:install` si mueves el repositorio, cambias de versión de Node o cambias la dirección. Para quitarlo, `npm run service:uninstall`.
@@ -108,5 +108,5 @@ El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashb
 ## Después
 
 - Actualizar: primero despliega (`npx vercel@69.8.0 deploy --prod`) y luego actualiza tu Mac.
-- Vigila la primera semana las horas de cómputo de Neon: un envío por minuto puede agotar las gratuitas si hay actividad casi continua.
+- Neon duerme la base a los 5 minutos sin uso y el plan gratuito cuenta el tiempo despierta. Por eso se envía cada 15 minutos, la base tiene 0,25 CU fijos y la web solo consulta al abrirla, al volver a ella, con «Actualizar» y cada 15 minutos mientras está visible. Para enviar al momento: `npm run sync`.
 - Cambiar de proveedor: el `Dockerfile` sirve en cualquier sitio con un Postgres; en Terraform hay que escribir de nuevo `infra/modules/`.

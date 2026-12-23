@@ -26,7 +26,7 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 | `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
 | `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
 | `npm run sync` | Recoge y envía a la copia en la nube lo que haya cambiado. Con `-- --all`, lo reenvía todo |
-| `npm run service:install` | En macOS, envía cada minuto con `launchd`; `service:uninstall` lo quita |
+| `npm run service:install` | En macOS, envía cada 15 minutos con `launchd`; `service:uninstall` lo quita |
 | `npm run setup` | Instala la captura de cuota |
 | `npm test` | Tests unitarios. Los de la nube usan un Postgres en el propio proceso o, con `TEST_DATABASE_URL`, uno real |
 | `npm run test:e2e` | Tests en el navegador, con una carpeta personal vacía y temporal. La primera vez: `npx playwright install chromium` |

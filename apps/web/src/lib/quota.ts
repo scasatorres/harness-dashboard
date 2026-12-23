@@ -17,6 +17,17 @@ export const PACE_TEXT: Record<Pace, string> = {
   on: 'vas al ritmo',
 }
 
+/** A window as it stands at `now`, between two answers of the server. */
+export function windowAt(state: QuotaWindowState, now: number): QuotaWindowState {
+  if (state.status !== 'current') return state
+  const { usedPercentage, resetsAt, readAt, windowSeconds } = state
+  if (now >= resetsAt) {
+    return { status: 'reset', lastUsedPercentage: usedPercentage, resetAt: resetsAt, readAt, windowSeconds }
+  }
+  const elapsed = 100 - ((resetsAt - now) / windowSeconds) * 100
+  return { ...state, elapsedPercentage: Math.min(100, Math.max(0, elapsed)) }
+}
+
 export type WindowKey = 'fiveHour' | 'sevenDay'
 
 /** Five marks from the start of the window to its reset, in Unix seconds. */
