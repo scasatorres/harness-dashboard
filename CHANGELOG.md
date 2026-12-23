@@ -9,6 +9,11 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 - Asistente de puesta en marcha en la nube (`scripts/deploy-wizard.sh`).
 - Archivo de bloqueo de los proveedores de Terraform.
 
+### Corregido
+
+- En Vercel, la portada (`/`) daba error: la función de la API ocupaba esa dirección.
+- El asistente arregla el fallo «Unexpected Identity Change» de Terraform.
+
 ## 0.5.0 - 2026-12-23
 
 ### Novedades

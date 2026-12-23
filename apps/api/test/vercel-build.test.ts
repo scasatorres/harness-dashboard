@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,16 +24,18 @@ describe('vercel build', () => {
     expect(config.version).toBe(3)
     expect(config.routes[0].headers['Content-Security-Policy']).toContain("default-src 'self'")
     expect(config.routes.slice(1)).toEqual([
-      { src: '^/api(/.*)?$', dest: '/index' },
+      { src: '^/api(/.*)?$', dest: '/server' },
       { handle: 'filesystem' },
       { src: '/(.*)', dest: '/index.html' },
     ])
     await stat(join(temp, 'out/static/index.html'))
-    await stat(join(temp, 'out/functions/index.func/apps/api/migrations/001_init.sql'))
+    // A function called index would answer "/" instead of the static page.
+    expect(await readdir(join(temp, 'out/functions'))).toEqual(['server.func'])
+    await stat(join(temp, 'out/functions/server.func/apps/api/migrations/001_init.sql'))
   })
 
   it('bundles a function that loads on its own and stays closed without settings', async () => {
-    const bundle = join(temp, 'out/functions/index.func/apps/api/src/index.mjs')
+    const bundle = join(temp, 'out/functions/server.func/apps/api/src/index.mjs')
     const script = `
       import { createServer } from 'node:http'
       const { default: handler } = await import(${JSON.stringify(bundle)})

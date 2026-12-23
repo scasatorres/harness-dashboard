@@ -10,7 +10,8 @@ import { securityHeaders } from '../apps/api/src/security.ts'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const web = resolve(process.argv[2] ?? join(root, 'apps/web/dist'))
 const out = resolve(process.argv[3] ?? join(root, '.vercel/output'))
-const func = join(out, 'functions/index.func')
+// Not `index`: Vercel would give it "/", before the static index.html.
+const func = join(out, 'functions/server.func')
 
 await rm(out, { recursive: true, force: true })
 await mkdir(out, { recursive: true })
@@ -43,7 +44,7 @@ await json(join(out, 'config.json'), {
   version: 3,
   routes: [
     { src: '/(.*)', headers: securityHeaders(await readFile(join(web, 'index.html'), 'utf8')), continue: true },
-    { src: '^/api(/.*)?$', dest: '/index' },
+    { src: '^/api(/.*)?$', dest: '/server' },
     { handle: 'filesystem' },
     // Client-side routes of the single page app.
     { src: '/(.*)', dest: '/index.html' },
