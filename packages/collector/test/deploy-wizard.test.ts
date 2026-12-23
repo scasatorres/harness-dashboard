@@ -118,6 +118,8 @@ describe.skipIf(!hasJq)('deploy wizard', { timeout: 30_000 }, () => {
     copyFileSync(script, join(root, 'repo/scripts/deploy-wizard.sh'))
     symlinkSync(process.execPath, join(bin, 'node'))
     for (const name of ['open', 'xdg-open']) fake(name)
+    // Never the real keychain: an empty one that records what it is given.
+    fake('security', `case "$1" in find-*) exit 44;; -i) cat >> "${log}";; esac`)
     const keys = 'echo "keys:${NEON_API_KEY-}:${VERCEL_API_TOKEN-}" >> "' + log + '"'
     fake('npm', keys)
     fake('npx', `${keys}\necho "scope:\${VERCEL_ORG_ID-}:\${VERCEL_PROJECT_ID-}" >> "${log}"`)
@@ -160,6 +162,31 @@ esac`)
     expect(calls()).toContain('npm run sync')
     expect(calls()).toContain('npm run service:install')
     expect(readFileSync(repoEnv(), 'utf8')).toBe("HARNESS_DASHBOARD_SYNC_URL='https://mi-panel.vercel.app'\n")
+  })
+
+  it('saves the keys in the keychain, out of the arguments, once Terraform has used them', () => {
+    expect(run('s').status).toBe(0)
+    expect(calls()).toContain('add-generic-password -s harness-dashboard -a neon-api-key -T "" -w "clave-neon"')
+    expect(calls()).toContain('add-generic-password -s harness-dashboard -a vercel-token -T "" -w "token-vercel"')
+    expect(calls().filter((line) => line.startsWith('security ') && /clave-neon|token-vercel/.test(line))).toEqual([])
+  })
+
+  it('uses a saved key without asking for it', () => {
+    fake('security', `case "$1" in find-*) echo guardada;; -i) cat >> "${log}";; esac`)
+    const result = run('s')
+    expect(result.stdout).toContain('Uso la clave guardada en el llavero.')
+    expect(result.stdout).not.toContain('Pega la clave')
+  })
+
+  it('deletes the saved keys on request', () => {
+    const result = spawnSync('bash', [join(root, 'repo/scripts/deploy-wizard.sh'), '--olvidar-claves'], {
+      env: env(), encoding: 'utf8',
+    })
+    expect(result.status).toBe(0)
+    expect(calls()).toEqual([
+      'security delete-generic-password -s harness-dashboard -a neon-api-key',
+      'security delete-generic-password -s harness-dashboard -a vercel-token',
+    ])
   })
 
   it('finishes without sending or installing when the first sync is declined', () => {

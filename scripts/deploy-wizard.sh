@@ -259,7 +259,48 @@ remember_options() {
   done
 }
 
+# The API keys of Neon and Vercel live in the macOS keychain, never in a file.
+# Without `security` (not a Mac) they are asked for every time.
+KEYCHAIN_SERVICE=harness-dashboard
+KEY_ACCOUNTS=(neon-api-key vercel-token)
+
+has_keychain() { command -v security >/dev/null; }
+
+# read_key VAR account prompt: from the keychain if it is there, else asked.
+read_key() {
+  local value=""
+  if has_keychain; then
+    value=$(security find-generic-password -s "$KEYCHAIN_SERVICE" -a "$2" -w 2>/dev/null) || value=""
+  fi
+  if [[ -n "$value" ]]; then
+    printf -v "$1" '%s' "$value"
+    say "Uso la clave guardada en el llavero."
+  else
+    ask_secret "$1" "$3"
+  fi
+}
+
+# save_key account value. Through stdin, out of the process list. No program is
+# trusted with it (-T ""), so macOS asks before anyone reads it.
+save_key() {
+  has_keychain || return 0
+  [[ "$2" =~ ^[A-Za-z0-9._~-]+$ ]] || { note "No guardo la clave: tiene caracteres inesperados."; return 0; }
+  security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$1" >/dev/null 2>&1 || true
+  printf 'add-generic-password -s %s -a %s -T "" -w "%s"\n' "$KEYCHAIN_SERVICE" "$1" "$2" \
+    | security -i >/dev/null || warn "No he podido guardar la clave en el llavero."
+}
+
+forget_keys() {
+  has_keychain || return 0
+  local account
+  for account in "${KEY_ACCOUNTS[@]}"; do
+    security delete-generic-password -s "$KEYCHAIN_SERVICE" -a "$account" >/dev/null 2>&1 || true
+  done
+  say "Claves borradas del llavero."
+}
+
 run_wizard() {
+if [[ "${1:-}" == --olvidar-claves ]]; then forget_keys; return 0; fi
 
 TOTAL_STAGES=9
 
@@ -312,7 +353,8 @@ write_env ALLOWED_EMAIL "$ALLOWED_EMAIL"
 stage "Neon (base de datos)"
 open_url "https://console.neon.tech/app/settings/api-keys"
 step "Crea la cuenta si no la tienes (plan gratuito) y crea una clave en «API keys»."
-ask_secret NEON_API_KEY "Pega la clave (no se muestra ni se guarda):"
+note "Se guarda en el llavero cuando funcione. Si macOS pregunta al leerla, pulsa «Permitir», no «Permitir siempre»."
+read_key NEON_API_KEY neon-api-key "Pega la clave (no se muestra):"
 open_url "https://console.neon.tech/app/settings"
 step "Copia el identificador de tu organización, en los ajustes de la organización."
 ask NEON_ORG_ID "Identificador de la organización:"
@@ -321,7 +363,7 @@ write_env NEON_ORG_ID "$NEON_ORG_ID"
 stage "Vercel (web y API)"
 open_url "https://vercel.com/account/settings/tokens"
 step "Crea la cuenta si no la tienes (plan Hobby, solo uso no comercial) y crea un token."
-ask_secret VERCEL_API_TOKEN "Pega el token (no se muestra ni se guarda):"
+read_key VERCEL_API_TOKEN vercel-token "Pega el token (no se muestra):"
 
 stage "Infraestructura con Terraform"
 say "Crea la base de Neon, el proyecto de Vercel y sus variables."
@@ -333,7 +375,12 @@ export TF_VAR_timezone="${TF_VAR_timezone:-Europe/Madrid}"
 terraform -chdir=infra init -input=false -backend-config="path=$STATE"
 repair_project_state
 say "Terraform muestra lo que va a crear y pide que escribas «yes»."
-terraform -chdir=infra apply
+terraform -chdir=infra apply || {
+  warn "Terraform ha fallado. Si la causa es una clave caducada o borrada: ./scripts/deploy-wizard.sh --olvidar-claves"
+  exit 1
+}
+save_key neon-api-key "$NEON_API_KEY"
+save_key vercel-token "$VERCEL_API_TOKEN"
 repair_project_state
 say "Compruebo que no quedan cambios pendientes."
 terraform -chdir=infra plan -detailed-exitcode >/dev/null \

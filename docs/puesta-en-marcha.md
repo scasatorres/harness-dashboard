@@ -6,6 +6,8 @@ Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras 
 
 **Con asistente:** `./scripts/deploy-wizard.sh` te lleva por estos pasos en tu terminal, abre cada página y pide confirmación antes de crear, publicar o activar nada. Necesita Node, `jq`, `curl` y Terraform instalados. Lo que sigue es el mismo recorrido a mano.
 
+El asistente guarda las claves de Neon y Vercel en el llavero de macOS cuando Terraform las ha usado bien, y macOS pide permiso antes de dejar leerlas: pulsa «Permitir», no «Permitir siempre». Para borrarlas: `./scripts/deploy-wizard.sh --olvidar-claves`.
+
 ## 1. Requisitos
 
 - Node 22.12 o posterior, `jq` y este repositorio con `npm ci` hecho.

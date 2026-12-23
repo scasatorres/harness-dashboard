@@ -7,6 +7,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Añadido
 
 - Asistente de puesta en marcha en la nube (`scripts/deploy-wizard.sh`).
+- El asistente guarda las claves de Neon y Vercel en el llavero de macOS; `--olvidar-claves` las borra.
 - Archivo de bloqueo de los proveedores de Terraform.
 
 ### Seguridad
