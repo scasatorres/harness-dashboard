@@ -1,29 +1,37 @@
 <script setup lang="ts">
-import type { MetaResponse } from '@harness-dashboard/shared'
-import { nextTick, provide, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import SyncNote from './components/SyncNote.vue'
-import { META } from './composables/meta'
+import AccessScreen from './components/AccessScreen.vue'
+import PanelMain from './components/PanelMain.vue'
+import { checkSession, session } from './composables/session'
 import { THEME_LABEL, cycleTheme, theme } from './composables/theme'
-import { useResource } from './composables/useResource'
 import { SECTIONS } from './router'
-
-const meta = useResource<MetaResponse>('/api/meta')
-provide(META, meta)
-const metaData = meta.data
 
 const route = useRoute()
 const main = ref<HTMLElement>()
 
+const signedIn = computed(() => session.status === 'local' || session.status === 'signed-in')
+const section = computed(() => SECTIONS.find((s) => s.path === route.meta.section))
+const retrying = ref(false)
+
+async function retry() {
+  retrying.value = true
+  await checkSession()
+  retrying.value = false
+}
+
+void checkSession()
+
 watch(
-  () => route.meta.section,
-  async (section, previous) => {
-    const title = SECTIONS.find((s) => s.path === section)?.title
-    document.title = title ? `${title} · harness-dashboard` : 'harness-dashboard'
+  [() => section.value?.title, () => session.status],
+  ([title, status], [previousTitle, previousStatus]) => {
+    const name = status === 'signed-out' ? 'Entrar' : title
+    document.title = name ? `${name} · harness-dashboard` : 'harness-dashboard'
     // Not on first load: focus stays at the top of the document.
-    if (previous === undefined) return
-    await nextTick()
-    main.value?.focus({ preventScroll: true })
+    // Signing in replaces the screen that held the focus, though the section stays.
+    const enteredPanel = previousStatus === 'signed-out' && status === 'signed-in'
+    if (previousTitle === undefined || (title === previousTitle && !enteredPanel)) return
+    void nextTick(() => main.value?.focus({ preventScroll: true }))
   },
   { immediate: true },
 )
@@ -34,16 +42,10 @@ watch(
   <header class="top">
     <div class="wrap">
       <RouterLink class="brand" to="/">harness-dashboard</RouterLink>
-      <nav aria-label="Secciones">
-        <RouterLink
-          v-for="section in SECTIONS"
-          :key="section.path"
-          v-slot="{ href, navigate }"
-          :to="section.path"
-          custom
-        >
-          <a :href="href" :aria-current="route.meta.section === section.path ? 'page' : undefined" @click="navigate">
-            {{ section.title }}
+      <nav v-if="signedIn || session.status === 'unreachable'" aria-label="Secciones">
+        <RouterLink v-for="item in SECTIONS" :key="item.path" v-slot="{ href, navigate }" :to="item.path" custom>
+          <a :href="href" :aria-current="route.meta.section === item.path ? 'page' : undefined" @click="navigate">
+            {{ item.title }}
           </a>
         </RouterLink>
       </nav>
@@ -51,7 +53,19 @@ watch(
     </div>
   </header>
   <main id="main" ref="main" class="wrap" tabindex="-1">
-    <SyncNote :synced-at="metaData?.syncedAt" />
-    <RouterView />
+    <PanelMain v-if="signedIn" />
+    <AccessScreen v-else-if="session.status === 'signed-out'" />
+    <template v-else-if="session.status === 'unreachable'">
+      <h1>{{ section?.title }}</h1>
+      <div role="alert" class="empty">
+        <h2>No se puede conectar con el panel</h2>
+        <p>
+          Comprueba tu conexión a internet y vuelve a intentarlo. Si la conexión funciona, revisa que el servidor donde
+          desplegaste el panel esté en marcha.
+        </p>
+        <button type="button" class="btn" :disabled="retrying" @click="retry">Reintentar</button>
+      </div>
+    </template>
+    <div v-else role="status" class="wait first"><span class="spin" aria-hidden="true"></span>Comprobando tu sesión…</div>
   </main>
 </template>

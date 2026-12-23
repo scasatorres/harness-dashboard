@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ResponseContext } from '@harness-dashboard/shared'
+import { isCloud } from '../composables/session'
 import { formatPercent, formatUsd, plural } from '../lib/format'
 
 defineProps<{ context: ResponseContext }>()
@@ -24,6 +25,7 @@ defineProps<{ context: ResponseContext }>()
       {{ plural(context.skipped.lines, 'línea ilegible', 'líneas ilegibles') }} en
       {{ plural(context.skipped.sessions, 'sesión', 'sesiones') }}.
     </strong>
-    Las cifras pueden quedarse cortas. Para ver cuáles, ejecuta <code>npm run collect -- --verbose</code>.
+    Las cifras pueden quedarse cortas. Para ver cuáles, ejecuta <code>npm run collect -- --verbose</code
+    ><template v-if="isCloud"> en tu Mac</template>.
   </div>
 </template>

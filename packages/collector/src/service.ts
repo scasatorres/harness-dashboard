@@ -1,0 +1,141 @@
+import { execFile } from 'node:child_process'
+import { mkdir, readFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { loadConfig } from './config'
+import { ensurePrivateDir, writeAtomic } from './storage'
+import { SyncError, loadSyncTarget } from './sync'
+
+export const SERVICE_LABEL = 'com.harness-dashboard.sync'
+const INTERVAL_SECONDS = 60
+const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url))
+
+/** Settings of this copy that the service needs too. Never the token itself. */
+const PASSED = [
+  'HARNESS_DASHBOARD_INGEST_TOKEN_FILE',
+  'HARNESS_DASHBOARD_DATA_DIR',
+  'HARNESS_DASHBOARD_CLAUDE_DIR',
+  'CLAUDE_CONFIG_DIR',
+  'HARNESS_DASHBOARD_VAULT_DIR',
+  'HARNESS_DASHBOARD_DIGEST',
+]
+
+export interface ServiceOptions {
+  env?: NodeJS.ProcessEnv
+  platform?: NodeJS.Platform
+  uid?: number
+  /** Runs `launchctl`; rejects when it fails. */
+  launchctl?: (args: string[]) => Promise<unknown>
+  /** Pause between attempts to load the service, in milliseconds. */
+  retryMs?: number
+}
+
+const run = promisify(execFile)
+
+function settings({ env = process.env, platform = process.platform, uid = process.getuid?.(), ...rest }: ServiceOptions) {
+  if (platform !== 'darwin') throw new SyncError('El servicio automático solo existe en macOS (usa launchd).')
+  const home = env.HOME || homedir()
+  return {
+    env,
+    domain: `gui/${uid}`,
+    plist: join(home, 'Library/LaunchAgents', `${SERVICE_LABEL}.plist`),
+    launchctl: rest.launchctl ?? ((args: string[]) => run('launchctl', args)),
+    retryMs: rest.retryMs ?? 500,
+  }
+}
+
+const xml = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const string = (s: string) => `<string>${xml(s)}</string>`
+
+function plistOf(env: Record<string, string>, logFile: string): string {
+  const script = join(REPOSITORY, 'packages/collector/src/sync-cli.ts')
+  const variables = Object.entries(env).map(([key, value]) => `    <key>${key}</key>${string(value)}`)
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>${string(SERVICE_LABEL)}
+  <key>ProgramArguments</key>
+  <array>
+    ${[process.execPath, '--import', 'tsx', script, '--quiet'].map(string).join('\n    ')}
+  </array>
+  <key>WorkingDirectory</key>${string(REPOSITORY)}
+  <key>EnvironmentVariables</key>
+  <dict>
+${variables.join('\n')}
+  </dict>
+  <key>StartInterval</key><integer>${INTERVAL_SECONDS}</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>Umask</key><integer>${0o077}</integer>
+  <key>StandardOutPath</key>${string(logFile)}
+  <key>StandardErrorPath</key>${string(logFile)}
+</dict>
+</plist>
+`
+}
+
+export interface Installed {
+  plist: string
+  logFile: string
+}
+
+/**
+ * Writes the launchd agent that collects and sends every minute, and loads it.
+ * Running it again replaces the previous one.
+ */
+export async function installService(options: ServiceOptions = {}): Promise<Installed> {
+  const { env, domain, plist, launchctl, retryMs } = settings(options)
+  // The service has no terminal to inherit a token from: it must be in the file.
+  const { HARNESS_DASHBOARD_INGEST_TOKEN: _, ...fileOnly } = env
+  await loadSyncTarget(fileOnly)
+
+  const config = loadConfig(env)
+  const home = config.home
+  const absolute = (value: string) => resolve(value.replace(/^~(?=\/|$)/, home))
+  const variables: Record<string, string> = { HOME: home, HARNESS_DASHBOARD_SYNC_URL: env.HARNESS_DASHBOARD_SYNC_URL! }
+  for (const key of PASSED) {
+    const value = env[key]
+    if (value) variables[key] = key === 'HARNESS_DASHBOARD_DIGEST' && value === 'off' ? value : absolute(value)
+  }
+
+  await ensurePrivateDir(config.dataDir)
+  const logFile = join(config.dataDir, 'service.log')
+  await mkdir(dirname(plist), { recursive: true })
+  const content = plistOf(variables, logFile)
+  if ((await readFile(plist, 'utf8').catch(() => null)) !== content) await writeAtomic(plist, content, 0o600)
+
+  // Loaded or not before, it ends loaded with what the file says now.
+  await launchctl(['bootout', `${domain}/${SERVICE_LABEL}`]).catch(() => {})
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await launchctl(['bootstrap', domain, plist])
+      return { plist, logFile }
+    } catch (error) {
+      // Unloading takes a moment, and loading fails meanwhile.
+      if (attempt === 5) {
+        throw new SyncError(`launchctl no ha podido cargar ${plist}: ${(error as Error).message.trim()}`)
+      }
+      await new Promise((done) => setTimeout(done, retryMs))
+    }
+  }
+}
+
+/** Unloads the agent and removes its file; fine if there is none. */
+export async function uninstallService(options: ServiceOptions = {}): Promise<boolean> {
+  const { domain, plist, launchctl } = settings(options)
+  const service = `${domain}/${SERVICE_LABEL}`
+  const failure = await launchctl(['bootout', service]).then(
+    () => null,
+    (error: Error) => error,
+  )
+  // A failure only matters if it is still loaded.
+  if (failure && (await launchctl(['print', service]).then(() => true, () => false))) {
+    throw new SyncError(`launchctl no ha podido parar el servicio: ${failure.message.trim()}`)
+  }
+  const existed = (await readFile(plist, 'utf8').catch(() => null)) !== null
+  await rm(plist, { force: true })
+  return existed
+}

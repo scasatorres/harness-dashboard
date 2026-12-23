@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { QuotaWindowState } from '@harness-dashboard/shared'
 import { computed } from 'vue'
+import { isCloud } from '../composables/session'
 import { NB, formatDuration, formatPercent } from '../lib/format'
 import { PACE_TEXT, paceOf, ticks, whenText, windowLabel, type WindowKey } from '../lib/quota'
 
@@ -57,6 +58,10 @@ const elapsed = computed(() =>
         Se reinició {{ whenText(state.resetAt, now, 'hoy ') }}. La última lectura marcaba un
         {{ formatPercent(state.lastUsedPercentage, 0) }} {{ whenText(state.readAt, now) }}. Envía un mensaje en Claude
         Code para actualizarla.
+      </p>
+      <p v-else-if="isCloud" class="pace">
+        La cuota llega desde la línea de estado de tu Mac. Instala allí la captura con <code>npm run setup</code>, envía
+        un mensaje en Claude Code y ejecuta <code>npm run sync</code>.
       </p>
       <p v-else class="pace">
         La cuota llega a través de la línea de estado. Instala la captura con <code>npm run setup</code> y envía un

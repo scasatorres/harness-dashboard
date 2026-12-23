@@ -30,6 +30,17 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '~1.11'
+      # No credentials: nothing is planned or applied here.
+      - run: terraform fmt -check -recursive infra
+      - run: terraform -chdir=infra init -backend=false
+      - run: terraform -chdir=infra validate
   image:
     runs-on: ubuntu-latest
     services:
@@ -48,18 +59,32 @@ jobs:
           out=$(docker run --rm -e HARNESS_DASHBOARD_INGEST_TOKEN="$(openssl rand -hex 32)" harness-dashboard 2>&1) || code=$?
           test "$code" = 1
           echo "$out" | grep -q HARNESS_DASHBOARD_DATABASE_URL
+      - name: Stops without the sign-in settings, naming the first one missing
+        run: |
+          code=0
+          out=$(docker run --rm --network host \
+            -e HARNESS_DASHBOARD_DATABASE_URL=postgres://postgres@localhost:5432/postgres \
+            -e HARNESS_DASHBOARD_INGEST_TOKEN="$(openssl rand -hex 32)" harness-dashboard 2>&1) || code=$?
+          test "$code" = 1
+          echo "$out" | grep -q GOOGLE_CLIENT_ID
       - name: Smoke test against Postgres
         run: |
           token=$(openssl rand -hex 32)
+          # Made-up sign-in settings: Google is never called here.
           docker run -d --name app --network host \
             -e HARNESS_DASHBOARD_DATABASE_URL=postgres://postgres@localhost:5432/postgres \
-            -e HARNESS_DASHBOARD_INGEST_TOKEN="$token" harness-dashboard
+            -e HARNESS_DASHBOARD_INGEST_TOKEN="$token" \
+            -e HARNESS_DASHBOARD_SESSION_SECRET="$(openssl rand -hex 32)" \
+            -e GOOGLE_CLIENT_ID=ci.apps.googleusercontent.com \
+            -e ALLOWED_EMAIL=nobody@example.com harness-dashboard
           url=http://127.0.0.1:4319
           curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "$url/"
           status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
           body='{"catalog":{"skills":[],"preloadedBy":{}}}'
           send() { status -X POST "$url/api/ingest" -H "authorization: Bearer $1" -H 'content-type: application/json' -d "$body"; }
           test "$(status "$url/api/meta")" = 401
+          curl -sf "$url/api/session" | grep -q '"signedIn":false'
+          curl -sf -D - -o /dev/null "$url/" | grep -qi '^content-security-policy:'
           test "$(send wrong)" = 401
           test "$(send "$token")" = 200
           docker stop app

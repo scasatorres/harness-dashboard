@@ -8,3 +8,11 @@ playwright-report/
 .DS_Store
 docs/design/
 e2e/.screens/
+.vercel/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log

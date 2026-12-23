@@ -115,6 +115,47 @@ describe('postgres ingest', () => {
     expect(await store.catalog()).toEqual(CATALOG)
   })
 
+  it('sends one query per table, however many rows', async () => {
+    let queries = 0
+    const counted: Database = {
+      ...db,
+      transaction: (work) =>
+        db.transaction((tx) =>
+          work({ exec: (sql) => tx.exec(sql), query: (sql, params) => (queries++, tx.query(sql, params)) }),
+        ),
+    }
+    const count = async (rows: number) => {
+      queries = 0
+      await pgStore(counted).ingest({
+        sessions: Array.from({ length: rows }, (_, i) => summary(`lote-${i}`, 0, { parts: {} })),
+        quota: Array.from({ length: rows }, (_, i) => ({ at: 1000 + i })),
+        catalog: CATALOG,
+      })
+      return queries
+    }
+    expect(await count(1)).toBe(3)
+    expect(await count(500)).toBe(3)
+    expect(await pgStore(db).quota()).toHaveLength(502)
+    await db.query("DELETE FROM sessions WHERE id LIKE 'lote-%'")
+    await db.query('DELETE FROM quota_readings WHERE at >= 1000')
+  })
+
+  it('takes the last of a repeated session and keeps each different reading once', async () => {
+    const store = pgStore(db)
+    const same = { at: 300, fiveHour: { usedPercentage: 1, resetsAt: 999 } }
+    const other = { at: 300, fiveHour: { usedPercentage: 2, resetsAt: 999 } }
+    await store.ingest({
+      sessions: [summary('dup', 0, { project: 'antes' }), summary('dup', 0, { project: 'despues' })],
+      quota: [same, same, other],
+    })
+    expect((await store.get('dup'))?.project).toBe('despues')
+    const stored = (await store.quota()).filter((r) => r.at === 300)
+    expect(stored).toHaveLength(2)
+    expect(stored).toEqual(expect.arrayContaining([same, other]))
+    await db.query("DELETE FROM sessions WHERE id = 'dup'")
+    await db.query('DELETE FROM quota_readings WHERE at = 300')
+  })
+
   it('writes all of a request or none', async () => {
     const store = pgStore(db)
     await expect(store.ingest({ sessions: [summary('nueva')], quota: [{ at: -1.5 }] })).rejects.toThrow()
