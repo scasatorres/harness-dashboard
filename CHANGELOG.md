@@ -7,7 +7,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Novedades
 
 - Tu copia en la nube ya se puede consultar: entras con Google y solo admite tu cuenta. Hay «Cerrar sesión», y la web se actualiza cada 30 segundos.
-- Despliegue en Vercel con Postgres en Neon, descrito con Terraform en `infra/`.
+- Despliegue en Vercel con Postgres en Neon, descrito con Terraform en `infra/`, con las funciones en la región de la base de datos.
 - En macOS, `npm run service:install` recoge y envía cada minuto; `npm run service:uninstall` lo quita.
 
 ### Qué tienes que hacer

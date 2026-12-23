@@ -49,9 +49,14 @@ El estado de Terraform contiene secretos: se guarda fuera del repositorio y solo
 umask 077
 mkdir -p ~/.config/harness-dashboard/terraform
 terraform -chdir=infra init -backend-config="path=$HOME/.config/harness-dashboard/terraform/terraform.tfstate"
+terraform -chdir=infra providers lock -platform=darwin_arm64 -platform=linux_amd64
 terraform -chdir=infra apply
 terraform -chdir=infra plan     # no debe proponer cambios
 ```
+
+`providers lock` escribe `infra/.terraform.lock.hcl` con las sumas de los proveedores: súbelo al repositorio con un commit.
+
+Las funciones de Vercel se colocan junto a la base de datos según `TF_VAR_neon_region` (`aws-eu-central-1` → `fra1`); solo valen las regiones de AWS de Neon. Tras desplegar, comprueba la región en el resumen del despliegue.
 
 Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
 

@@ -16,6 +16,11 @@ variable "domain" {
   default = null
 }
 
+variable "database_region" {
+  description = "Neon region of the database, such as aws-eu-central-1."
+  type        = string
+}
+
 variable "database_url" {
   type      = string
   sensitive = true
@@ -51,9 +56,28 @@ variable "timezone" {
   type = string
 }
 
+locals {
+  # The Vercel region in the same place as each AWS region of Neon.
+  function_regions = {
+    "aws-us-east-1"      = "iad1"
+    "aws-us-east-2"      = "cle1"
+    "aws-us-west-2"      = "pdx1"
+    "aws-eu-central-1"   = "fra1"
+    "aws-eu-west-2"      = "lhr1"
+    "aws-ap-southeast-1" = "sin1"
+    "aws-ap-southeast-2" = "syd1"
+    "aws-sa-east-1"      = "gru1"
+  }
+}
+
 resource "vercel_project" "this" {
   name         = var.name
   node_version = "24.x"
+
+  # Next to the database: by default, functions run in iad1.
+  resource_config = {
+    function_default_regions = [local.function_regions[var.database_region]]
+  }
 }
 
 resource "vercel_project_environment_variable" "database_url" {

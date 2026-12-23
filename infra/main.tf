@@ -23,6 +23,7 @@ module "app" {
   name             = var.project_name
   domain           = var.domain
   database_url     = module.database.database_url
+  database_region  = var.neon_region
   ingest_token     = random_password.ingest_token.result
   session_secret   = random_password.session_secret.result
   google_client_id = var.google_client_id
