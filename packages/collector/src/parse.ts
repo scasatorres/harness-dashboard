@@ -82,7 +82,7 @@ export async function parseLog(
   path: string,
   catalog: Set<string>,
   isOwnedElsewhere: (id: string) => boolean = () => false,
-  /** True for a line copied from another session that is collected on its own. */
+  /** True for a line copied from a session whose own log is being collected. */
   isCopiedFrom: (sessionId: string) => boolean = () => false,
 ): Promise<ParsedFile> {
   const buckets = new Map<string, UsageBucket>()

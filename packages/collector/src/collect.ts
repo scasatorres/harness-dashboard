@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { access, constants, readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAIN_AGENT, SCHEMA_VERSION, type SessionPart, type SessionSummary } from '@harness-dashboard/shared'
 import { readInstalledCatalog } from './catalog'
@@ -22,6 +22,7 @@ interface LogFile {
   mtimeMs: number
   /** When the file was created: a fork is always newer than its original. */
   bornMs: number
+  readable: boolean
 }
 
 async function entries(dir: string) {
@@ -49,11 +50,16 @@ async function discover(projectsDir: string): Promise<Map<string, Map<string, Lo
     if (!/^[\w-]+$/.test(id)) return
     const info = await stat(path).catch(() => null)
     if (!info) return
+    const readable = await access(path, constants.R_OK).then(
+      () => true,
+      () => false,
+    )
     const files = sessions.get(id) ?? new Map<string, LogFile>()
     // A relocated session can exist twice: keep the longest copy.
     if ((files.get(key)?.size ?? -1) < info.size) {
       // Some file systems do not record the creation time.
-      files.set(key, { path, size: info.size, mtimeMs: info.mtimeMs, bornMs: info.birthtimeMs || info.mtimeMs })
+      const bornMs = info.birthtimeMs || info.mtimeMs
+      files.set(key, { path, size: info.size, mtimeMs: info.mtimeMs, bornMs, readable })
     }
     sessions.set(id, files)
   }
@@ -102,11 +108,14 @@ export async function collect(config: Config): Promise<CollectResult> {
 
   // Forked sessions copy lines: each one belongs to a single log, "<session>/<part>".
   const owners = new Map<string, string>()
+  const claim = (log: string, part: SessionPart) => {
+    for (const id of [...part.messageIds, ...(part.invocationIds ?? [])]) owners.set(id, log)
+  }
   for (const s of summaries.values()) {
     for (const [key, p] of Object.entries(s.parts)) {
       // Outdated parts that can be read again give up their ids, to be assigned anew.
-      if (s.schemaVersion !== SCHEMA_VERSION && found.get(s.id)?.has(key)) continue
-      for (const id of [...p.messageIds, ...(p.invocationIds ?? [])]) owners.set(id, `${s.id}/${key}`)
+      if (s.schemaVersion !== SCHEMA_VERSION && found.get(s.id)?.get(key)?.readable) continue
+      claim(`${s.id}/${key}`, p)
     }
   }
 
@@ -123,22 +132,27 @@ export async function collect(config: Config): Promise<CollectResult> {
     // Parts whose log has been deleted are kept.
     const parts: Record<string, SessionPart> = { ...previous?.parts }
     let location: { cwd: string | null; gitBranch: string | null } | null = null
+    let failed = false
     for (const [key, file] of changed) {
+      const log = `${id}/${key}`
       try {
-        const log = `${id}/${key}`
         const parsed = await parseLog(
           file.path,
           skillNames,
           (m) => (owners.get(m) ?? log) !== log,
-          (origin) => origin !== id && (found.has(origin) || summaries.has(origin)),
+          // What the origin already has stored is left out through `owners`.
+          (origin) => origin !== id && !!found.get(origin)?.get(MAIN_AGENT)?.readable,
         )
         const agent = key === MAIN_AGENT ? MAIN_AGENT : ((await agentType(file.path)) ?? parsed.agent ?? 'desconocido')
         parts[key] = { size: file.size, mtimeMs: file.mtimeMs, agent, ...parsed.part }
-        for (const m of [...parsed.part.messageIds, ...parsed.part.invocationIds]) owners.set(m, log)
+        claim(log, parts[key])
         if (key === MAIN_AGENT || !location) location = parsed
         result.badLines.push(...parsed.badLines.map((n) => `${file.path}:${n}`))
       } catch {
         result.failedFiles++
+        failed = true
+        const kept = previous?.parts[key]
+        if (kept) claim(log, kept)
       }
     }
 
@@ -146,7 +160,9 @@ export async function collect(config: Config): Promise<CollectResult> {
     const project = keep
       ? { project: previous.project, isTest: previous.isTest, projectFromGit: previous.projectFromGit }
       : resolveProject(location?.cwd ?? null, config.home, location?.gitBranch ?? null)
-    const summary: SessionSummary = { schemaVersion: SCHEMA_VERSION, id, ...project, parts }
+    // A failed upgrade keeps the old version, so that every part is read again next time.
+    const schemaVersion = failed && previous ? previous.schemaVersion : SCHEMA_VERSION
+    const summary: SessionSummary = { schemaVersion, id, ...project, parts }
     const json = JSON.stringify(summary)
     if (json !== JSON.stringify(previous)) {
       await writeAtomic(sessionFile(config.dataDir, id), json)

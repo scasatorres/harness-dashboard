@@ -103,6 +103,17 @@ describe('api', () => {
     expect((await get('/api/meta')).body.projects).toEqual(['demo'])
   })
 
+  it('dates the history from real sessions only', async () => {
+    const old = summary('old-test', true)
+    old.parts.main!.usage[0]!.day = '2020-01-01'
+    const file = join(root, 'data/sessions/old-test.json')
+    await writeFile(file, JSON.stringify(old))
+    const { body } = await get('/api/meta')
+    await rm(file)
+    expect(body.firstDay).toBe(new Date().toLocaleDateString('sv'))
+    expect(body.daysOfData).toBe(1)
+  })
+
   it('serves a session with its report only', async () => {
     const { body } = await get('/api/sessions/real')
     expect(body).toMatchObject({ title: 'Invented title', vaultAvailable: true })

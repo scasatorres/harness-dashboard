@@ -58,13 +58,14 @@ export function createApp(options: AppOptions) {
 
   app.get('/api/meta', async (_req, res) => {
     const sessions = await store.list()
+    const real = realSessions(sessions)
     const projects = new Set(sessions.filter((s) => !s.isTest).map((s) => s.project))
     projects.delete(TEST_PROJECT)
     const body: MetaResponse = {
       projects: [...projects].sort((a, b) => a.localeCompare(b)),
       sessionCount: sessions.length,
-      firstDay: firstDay(sessions),
-      daysOfData: daysOfData(realSessions(sessions), new Date()),
+      firstDay: firstDay(real),
+      daysOfData: daysOfData(real, new Date()),
       vaultAvailable: await vaultAvailable(vaultDir),
       hasQuotaReadings: (await store.quota()).length > 0,
       collectedAt: options.collectedAt?.() ?? null,
