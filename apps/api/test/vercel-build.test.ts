@@ -31,7 +31,7 @@ describe('vercel build', () => {
     ])
     await stat(join(temp, 'out/static/index.html'))
     expect(await readdir(join(temp, 'out/functions'))).toEqual(['server.func'])
-    await stat(join(temp, 'out/functions/server.func/apps/api/migrations/001_init.sql'))
+    await stat(join(temp, 'out/functions/server.func/apps/migrations/001_init.sql'))
   })
 
   it('bundles a function that loads on its own and stays closed without settings', async () => {

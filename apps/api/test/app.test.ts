@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { SessionSummary } from '@harness-dashboard/shared'
-import { createApp } from '../src/app'
-import { fileStore } from '../src/store'
+import { createApp } from '../src/http/app'
+import { fileStore } from '../src/data/file-store'
 
 let root: string
 let server: Server
