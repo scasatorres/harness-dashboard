@@ -122,6 +122,18 @@ gh variable set VERCEL_ORG_ID --body "$(project team_id)"
 
 Sin la variable `VERCEL_PROJECT_ID` no se publica nada. El token controla tu equipo de Vercel: quien pueda cambiar el CI de `main` podría usarlo. Para dejar de publicar, borra la variable (`gh variable delete VERCEL_PROJECT_ID`) y el token en Vercel. Si una publicación sale mal, vuelve a la anterior desde el panel de Vercel.
 
+## Publicar desde la consola
+
+Siempre disponible, con o sin CI, y sin claves: usa tu sesión de Vercel. Hace falta haber enlazado la carpeta una vez (lo hace el asistente, o `npx vercel@69.8.0 link`).
+
+```sh
+git switch main && git pull && npm ci
+npm run typecheck && npm test
+npm run deploy
+```
+
+Los minutos de GitHub Actions son limitados. Para no gastarlos en publicar, borra la variable `VERCEL_PROJECT_ID` y publica así. Si se agotan del todo, tampoco corren las comprobaciones de los PR: pasa antes `npm run typecheck`, `npm test` y `npm run test:e2e` en tu equipo.
+
 ## Después
 
 - Actualizar: primero se despliega (al fusionar, o con `npx vercel@69.8.0 deploy --prod`) y luego actualizas tu Mac.

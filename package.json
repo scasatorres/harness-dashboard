@@ -17,6 +17,7 @@
     "start": "tsx apps/api/src/start.ts",
     "dev:web": "vite apps/web",
     "collect": "tsx packages/collector/src/cli.ts",
+    "deploy": "npx --yes vercel@69.8.0 deploy --prod",
     "sync": "tsx packages/collector/src/sync-cli.ts",
     "service:install": "tsx packages/collector/src/service-cli.ts install",
     "service:uninstall": "tsx packages/collector/src/service-cli.ts uninstall",

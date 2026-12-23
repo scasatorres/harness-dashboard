@@ -25,6 +25,7 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 | `npm run build` | Solo construye la web en `apps/web/dist` |
 | `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
 | `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
+| `npm run deploy` | Publica en Vercel la carpeta actual; ver «Publicar desde la consola» en `docs/puesta-en-marcha.md` |
 | `npm run sync` | Recoge y envía a la copia en la nube lo que haya cambiado. Con `-- --all`, lo reenvía todo |
 | `npm run service:install` | En macOS, envía cada 15 minutos con `launchd`; `service:uninstall` lo quita |
 | `npm run setup` | Instala la captura de cuota |

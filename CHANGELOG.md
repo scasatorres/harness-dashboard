@@ -7,6 +7,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Novedades
 
 - Al fusionar en `main`, GitHub Actions publica la web en Vercel si pasan las comprobaciones. La infraestructura y tu Mac se siguen actualizando a mano.
+- `npm run deploy` publica desde la consola, con o sin CI.
 
 ### Qué tienes que hacer
 
