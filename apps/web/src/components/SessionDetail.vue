@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SessionDetailResponse } from '@harness-dashboard/shared'
 import { computed, nextTick, ref, watch } from 'vue'
+import { withCurrentFilters } from '../composables/filters'
 import { useResource } from '../composables/useResource'
 import { agentName } from '../lib/agents'
 import { ApiError } from '../lib/api'
@@ -44,7 +45,7 @@ watch(session.error, (error) => {
 
 <template>
   <article ref="article" class="detail" tabindex="-1" :aria-busy="!data && !session.error.value">
-    <RouterLink class="back" to="/sesiones">Volver a la lista</RouterLink>
+    <RouterLink class="back" :to="withCurrentFilters('/sesiones')">Volver a la lista</RouterLink>
     <div v-if="missing" class="empty small" role="alert">
       Esa sesión no está entre los resúmenes. Vuelve a la lista y elige otra.
     </div>

@@ -12,7 +12,7 @@ import QuotaPanel from '../components/QuotaPanel.vue'
 import RankList from '../components/RankList.vue'
 import ScreenState from '../components/ScreenState.vue'
 import UnattributedNote from '../components/UnattributedNote.vue'
-import { PERIOD_PHRASE, filters } from '../composables/filters'
+import { PERIOD_PHRASE, filters, withCurrentFilters } from '../composables/filters'
 import { useMeta } from '../composables/meta'
 import { useResource } from '../composables/useResource'
 import { agentRank } from '../lib/agents'
@@ -89,7 +89,7 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
         <section aria-labelledby="agents-title">
           <div class="sh keep">
             <h2 id="agents-title">Agentes que más gastan</h2>
-            <RouterLink to="/agentes">Ver todos</RouterLink>
+            <RouterLink :to="withCurrentFilters('/agentes')">Ver todos</RouterLink>
           </div>
           <p v-if="nothingAssigned" class="muted">Ningún coste asignado a un agente.</p>
           <RankList :items="agentRank(data.agents).slice(0, 5)" />

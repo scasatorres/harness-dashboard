@@ -10,7 +10,7 @@ import NoData from '../components/NoData.vue'
 import ScreenState from '../components/ScreenState.vue'
 import SessionDetail from '../components/SessionDetail.vue'
 import UnattributedNote from '../components/UnattributedNote.vue'
-import { filters } from '../composables/filters'
+import { filters, withCurrentFilters } from '../composables/filters'
 import { useMedia } from '../composables/media'
 import { useMeta } from '../composables/meta'
 import { useResource } from '../composables/useResource'
@@ -67,7 +67,7 @@ const detail = computed(() => chosen.value || (wide.value ? (data.value?.session
         <ul class="sessions">
           <li v-for="row in shown" :key="row.id">
             <RouterLink
-              :to="`/sesiones/${encodeURIComponent(row.id)}`"
+              :to="withCurrentFilters(`/sesiones/${encodeURIComponent(row.id)}`)"
               :aria-current="row.id === detail ? 'true' : undefined"
             >
               <span class="st">{{ titleOf(row) }}</span>

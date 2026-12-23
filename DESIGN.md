@@ -66,7 +66,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 - **Separadores:** una línea `line` entre secciones seguidas.
 - En la copia en la nube, el informe de una sesión se sustituye por una línea que dice que solo se ve en el panel local.
 - **Acceso** (solo en la nube): columna de 26rem sin marco, botón de Google sin reestilar y ningún dato antes de entrar. En la cabecera, solo la marca y el menú con el tema.
-- **Filtros** (periodo 7 días por defecto, 30 días, todo; proyecto; interruptor «Incluir pruebas»): en móvil, plegados con su resumen. Debajo se dice cuánto se oculta de pruebas.
+- **Filtros** (periodo 7 días por defecto, 30 días, todo; proyecto; interruptor «Incluir pruebas»): en móvil, plegados con su resumen. Debajo se dice cuánto se oculta de pruebas. Se guardan en la dirección (`?periodo=30d&proyecto=x&pruebas=1`, sin los valores por defecto), sin añadir historial, y se borran al cerrar o caducar la sesión.
 - **Regla de cuota:** barra de 22 px con marcas cada 10 % y línea «ahora» (tiempo transcurrido), con % usado, % libre, reinicio y hora de la lectura. No depende de los filtros.
   - Ritmo (usado menos transcurrido): más de 5 puntos, «vas por encima del ritmo»; menos de -5, «vas holgado»; entre medias, «vas al ritmo».
   - Sin ninguna lectura: barra rayada y «Sin lectura todavía».
