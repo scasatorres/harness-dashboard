@@ -28,7 +28,7 @@ let pending = false
 watch(
   [data, () => props.focus],
   async ([value, focus], [, was]) => {
-    if (focus !== was) pending = focus
+    if (focus !== was) pending = focus && !session.error.value
     if (!pending || !value) return
     pending = false
     await nextTick()
