@@ -41,7 +41,7 @@ export TF_VAR_timezone=Europe/Madrid
 export TF_VAR_neon_org_id=<organización de Neon>
 ```
 
-Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas). Para cambiar el secreto de sesión, sube `TF_VAR_session_secret_version` (por defecto 1), aplica y vuelve a desplegar.
+Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas). Para cambiar el secreto de sesión, sube `TF_VAR_session_secret_version` (por defecto 1), aplica y vuelve a desplegar. Mantén después ese valor en todas las ejecuciones: si vuelve al anterior, se genera otro secreto.
 
 ## 4. Infraestructura
 
