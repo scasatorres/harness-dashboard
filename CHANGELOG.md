@@ -2,6 +2,19 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.4.0 - 2026-12-23
+
+### Novedades
+
+- La aplicación puede servirse en la nube, con Postgres (imagen de Docker incluida), y recibir los datos de tu equipo con `npm run sync`. Solo se envían cifras, nombres, fechas, títulos de sesión, enlaces de PR y cuota, y solo lo que ha cambiado.
+- En la nube todavía no se puede consultar nada: hasta que llegue el inicio de sesión (0.5.0), las rutas de lectura responden 401.
+- Dos recogidas ya no se ejecutan a la vez.
+
+### Qué tienes que hacer
+
+- Ejecuta `npm ci`. Si usas solo el panel local, nada más: funciona igual y sin variables nuevas. El modo nube solo se activa con `HARNESS_DASHBOARD_DATABASE_URL`: una `DATABASE_URL` de tu terminal no se usa.
+- Para probar el envío, sigue «Copia en la nube» en el `README.md`.
+
 ## 0.3.0 - 2026-12-23
 
 ### Novedades

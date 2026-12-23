@@ -1,0 +1,107 @@
+import {
+  INGEST_LIMITS as MAX,
+  MAIN_AGENT,
+  type Catalog,
+  type QuotaReading,
+  type QuotaWindowReading,
+  type SessionSummary,
+  type TokenCounts,
+  type UsagePart,
+  type UsageSummary,
+} from '@harness-dashboard/shared'
+
+// What leaves this machine is built field by field: whatever is not named here stays.
+
+const cut = (s: string, max: number) => s.slice(0, max).replaceAll('\0', '').toWellFormed()
+const name = (s: string) => cut(s, MAX.name)
+const names = (list: string[]) => list.slice(0, MAX.names).map(name)
+
+const tokens = (t: TokenCounts) => ({
+  input: t.input,
+  cacheWrite5m: t.cacheWrite5m,
+  cacheWrite1h: t.cacheWrite1h,
+  cacheRead: t.cacheRead,
+  output: t.output,
+})
+
+function cloudPart(part: SessionSummary['parts'][string], isMain: boolean): UsagePart {
+  const title = (s: string | null) => (isMain && s !== null ? cut(s, MAX.title) : null)
+  return {
+    agent: name(part.agent),
+    ...(part.skill === undefined ? {} : { skill: part.skill === null ? null : name(part.skill) }),
+    firstAt: part.firstAt,
+    lastAt: part.lastAt,
+    usage: part.usage.slice(0, MAX.usage).map((u) => ({
+      day: u.day,
+      model: name(u.model),
+      longPrompt: u.longPrompt,
+      usOnly: u.usOnly,
+      fast: u.fast,
+      webSearches: u.webSearches,
+      ...tokens(u),
+    })),
+    skills: part.skills.slice(0, MAX.skills).map((k) => ({ name: name(k.name), day: k.day, uses: k.uses })),
+    skippedLines: part.skippedLines,
+    aiTitle: title(part.aiTitle),
+    customTitle: title(part.customTitle),
+    prs: part.prs
+      .filter((p) => p.url.startsWith('https://') && p.url.length <= MAX.url)
+      .slice(0, MAX.prs)
+      .map((p) => ({ number: p.number, url: p.url, repository: name(p.repository) })),
+    costState: part.costState && {
+      totalCostUsd: part.costState.totalCostUsd,
+      models: Object.fromEntries(
+        Object.entries(part.costState.models)
+          .slice(0, MAX.models)
+          .map(([model, m]) => [name(model), { ...tokens(m), costUsd: m.costUsd }]),
+      ),
+    },
+    foreignMessages: part.foreignMessages,
+  }
+}
+
+/** The figures, names and titles of a session: no message ids, log paths or file data. */
+export function toCloudSummary(summary: SessionSummary): UsageSummary {
+  // Subagent logs are keyed by their path: it is replaced by a number.
+  const subagents = Object.keys(summary.parts)
+    .filter((k) => k !== MAIN_AGENT)
+    .sort()
+  const keys = [...(summary.parts[MAIN_AGENT] ? [MAIN_AGENT] : []), ...subagents].slice(0, MAX.parts)
+  return {
+    schemaVersion: summary.schemaVersion,
+    id: summary.id,
+    project: name(summary.project),
+    isTest: summary.isTest,
+    parts: Object.fromEntries(
+      keys.map((key) => [
+        key === MAIN_AGENT ? MAIN_AGENT : `sub-${subagents.indexOf(key) + 1}`,
+        cloudPart(summary.parts[key]!, key === MAIN_AGENT),
+      ]),
+    ),
+  }
+}
+
+export const toCloudCatalog = (catalog: Catalog): Catalog => ({
+  skills: names(catalog.skills),
+  preloadedBy: Object.fromEntries(
+    Object.entries(catalog.preloadedBy)
+      // The server rejects it, and with it the whole catalog.
+      .filter(([skill]) => skill !== '__proto__')
+      .slice(0, MAX.names)
+      .map(([skill, agents]) => [name(skill), names(agents)]),
+  ),
+})
+
+const isAmount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
+
+/** Null for a reading the server would not accept. */
+export function toCloudReading(reading: QuotaReading): QuotaReading | null {
+  if (!Number.isSafeInteger(reading.at) || reading.at < 0) return null
+  const window = (w: QuotaWindowReading | undefined) =>
+    w && isAmount(w.usedPercentage) && isAmount(w.resetsAt)
+      ? { usedPercentage: w.usedPercentage, resetsAt: w.resetsAt }
+      : undefined
+  const fiveHour = window(reading.fiveHour)
+  const sevenDay = window(reading.sevenDay)
+  return { at: reading.at, ...(fiveHour ? { fiveHour } : {}), ...(sevenDay ? { sevenDay } : {}) }
+}

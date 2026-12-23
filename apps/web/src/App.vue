@@ -2,12 +2,15 @@
 import type { MetaResponse } from '@harness-dashboard/shared'
 import { nextTick, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import SyncNote from './components/SyncNote.vue'
 import { META } from './composables/meta'
 import { THEME_LABEL, cycleTheme, theme } from './composables/theme'
 import { useResource } from './composables/useResource'
 import { SECTIONS } from './router'
 
-provide(META, useResource<MetaResponse>('/api/meta'))
+const meta = useResource<MetaResponse>('/api/meta')
+provide(META, meta)
+const metaData = meta.data
 
 const route = useRoute()
 const main = ref<HTMLElement>()
@@ -48,6 +51,7 @@ watch(
     </div>
   </header>
   <main id="main" ref="main" class="wrap" tabindex="-1">
+    <SyncNote :synced-at="metaData?.syncedAt" />
     <RouterView />
   </main>
 </template>

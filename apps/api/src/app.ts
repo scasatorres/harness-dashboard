@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import express, { type ErrorRequestHandler, type Request } from 'express'
+import express, { type ErrorRequestHandler, type Request, type RequestHandler, type Response } from 'express'
 import {
   PRICES_DATE,
   TEST_PROJECT,
@@ -19,10 +19,27 @@ import {
   type SessionDetailResponse,
 } from '@harness-dashboard/shared'
 import { findReports, vaultAvailable } from './reports'
-import type { SummaryStore } from './store'
+import { ingestRoute } from './ingest'
+import type { CloudStore, SummaryStore } from './store'
+
+export interface CloudOptions {
+  store: CloudStore
+  ingestToken: string
+  /**
+   * Guards every read route: it must call `next` only for an allowed user. Without
+   * one, all of them answer 401. The login plugs in here.
+   */
+  authenticate?: RequestHandler
+}
+
+const denyAll: RequestHandler = (_req, res) => {
+  res.status(401).json({ error: 'unauthorized' })
+}
 
 export interface AppOptions {
   store: SummaryStore
+  /** Set for a deployed app, fed by /api/ingest and open to the network. */
+  cloud?: CloudOptions
   vaultDir: string | null
   mandatorySkills: string[]
   webDir?: string
@@ -41,20 +58,38 @@ function filtersOf(req: Request): Filters {
 }
 
 export function createApp(options: AppOptions) {
-  const { store, vaultDir, mandatorySkills } = options
+  const { store, vaultDir, mandatorySkills, cloud } = options
   const app = express()
   app.disable('x-powered-by')
 
-  // Only answer requests addressed to this machine, against DNS rebinding.
-  app.use((req, res, next) => {
-    const port = req.socket.localPort
-    if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
-      res.status(403).json({ error: 'forbidden-host' })
-      return
-    }
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    next()
-  })
+  if (cloud) {
+    app.use((_req, res, next) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      next()
+    })
+    app.use('/api', (_req, res, next) => {
+      res.setHeader('Cache-Control', 'no-store')
+      next()
+    })
+    // Its own token, so it goes before the user's authentication.
+    app.post('/api/ingest', ...ingestRoute(cloud.store, cloud.ingestToken))
+    app.use('/api', cloud.authenticate ?? denyAll)
+  } else {
+    // Only answer requests addressed to this machine, against DNS rebinding.
+    app.use((req, res, next) => {
+      const port = req.socket.localPort
+      if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
+        res.status(403).json({ error: 'forbidden-host' })
+        return
+      }
+      res.setHeader('X-Content-Type-Options', 'nosniff')
+      next()
+    })
+  }
+
+  const send = async (res: Response, body: object) => {
+    res.json(cloud ? { ...body, syncedAt: await cloud.store.syncedAt() } : body)
+  }
 
   app.get('/api/meta', async (_req, res) => {
     const sessions = await store.list()
@@ -71,22 +106,22 @@ export function createApp(options: AppOptions) {
       collectedAt: options.collectedAt?.() ?? null,
       pricesDate: PRICES_DATE,
     }
-    res.json(body)
+    await send(res, body)
   })
   app.get('/api/quota', async (_req, res) => {
-    res.json(buildQuota(await store.quota()))
+    await send(res, buildQuota(await store.quota()))
   })
   app.get('/api/overview', async (req, res) => {
-    res.json(buildOverview(await store.list(), filtersOf(req)))
+    await send(res, buildOverview(await store.list(), filtersOf(req)))
   })
   app.get('/api/agents', async (req, res) => {
-    res.json(buildAgents(await store.list(), filtersOf(req)))
+    await send(res, buildAgents(await store.list(), filtersOf(req)))
   })
   app.get('/api/skills', async (req, res) => {
-    res.json(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filtersOf(req)))
+    await send(res, buildSkills(await store.list(), await store.catalog(), mandatorySkills, filtersOf(req)))
   })
   app.get('/api/sessions', async (req, res) => {
-    res.json(buildSessions(await store.list(), filtersOf(req)))
+    await send(res, buildSessions(await store.list(), filtersOf(req)))
   })
   app.get('/api/sessions/:id', async (req, res) => {
     const session = await store.get(String(req.params.id))
@@ -99,7 +134,7 @@ export function createApp(options: AppOptions) {
       vaultAvailable: await vaultAvailable(vaultDir),
       reports: await findReports(vaultDir, session.id),
     }
-    res.json(body)
+    await send(res, body)
   })
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'not-found' })
@@ -115,6 +150,11 @@ export function createApp(options: AppOptions) {
   }
 
   const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+    // Rejected request bodies: their content is not logged.
+    if (error.status >= 400 && error.status < 500) {
+      res.status(error.status).json({ error: 'bad-request' })
+      return
+    }
     console.error(error)
     res.status(500).json({ error: 'internal' })
   }

@@ -1,6 +1,6 @@
 # harness-dashboard
 
-Panel local, de solo lectura, sobre el uso del harness de Claude Code: cuota, coste equivalente por agente y modelo, skills y sesiones. Tiene cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px. Los cambios de cada versión, en `CHANGELOG.md`.
+Panel de solo lectura sobre el uso del harness de Claude Code: cuota, coste equivalente por agente y modelo, skills y sesiones. Tiene cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px. Los cambios de cada versión, en `CHANGELOG.md`.
 
 ## Requisitos
 
@@ -25,14 +25,59 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 | `npm run build` | Solo construye la web en `apps/web/dist` |
 | `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
 | `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
+| `npm run sync` | Recoge y envía a la copia en la nube lo que haya cambiado. Con `-- --all`, lo reenvía todo |
 | `npm run setup` | Instala la captura de cuota |
-| `npm test` | Tests unitarios |
+| `npm test` | Tests unitarios. Los de la nube usan un Postgres en el propio proceso o, con `TEST_DATABASE_URL`, uno real |
 | `npm run test:e2e` | Tests en el navegador, con una carpeta personal vacía y temporal. La primera vez: `npx playwright install chromium` |
 | `npm run typecheck` | Comprobación de tipos |
 
+## Copia en la nube
+
+La misma aplicación puede servirse con una base Postgres y recibir los datos de tu equipo. Con `HARNESS_DASHBOARD_DATABASE_URL` definida, `npm start` arranca en modo nube; sin ella, el panel local de siempre, que no usa la red. Una `DATABASE_URL` de tu terminal no cuenta.
+
+**Todavía no se puede usar para ver las cifras desde fuera:** el inicio de sesión llega en la 0.5.0 y, hasta entonces, todas las rutas de lectura responden 401. Solo funciona el envío.
+
+### Qué sale de tu equipo
+
+Cifras por sesión, nombres de proyecto, agente, modelo y skill, fechas, títulos de sesión, enlaces de PR, el catálogo de skills y las lecturas de cuota. Nunca informes, mensajes, código, rutas ni identificadores de mensajes o de registros; sí el identificador de cada sesión, que sirve para no duplicarla. Los títulos salen de la conversación: pueden mencionar lo que hablaste.
+
+### Servidor
+
+```sh
+docker build -t harness-dashboard .
+docker run -p 4319:4319 --env-file <archivo-fuera-del-repositorio> harness-dashboard
+```
+
+| Variable | Uso |
+| --- | --- |
+| `HARNESS_DASHBOARD_DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) |
+| `HARNESS_DASHBOARD_INGEST_TOKEN` | Token del envío, de 32 caracteres o más (`openssl rand -hex 32`) |
+| `HARNESS_DASHBOARD_TZ` | Zona horaria de tu equipo, como `Europe/Madrid`. Sin ella, los días se cuentan en la del servidor y los totales por periodo pueden no coincidir |
+| `PORT` | Puerto; por defecto, `HARNESS_DASHBOARD_PORT` o `4319` |
+
+### Envío desde tu equipo
+
+```sh
+mkdir -p ~/.config/harness-dashboard
+(umask 077; cat > ~/.config/harness-dashboard/ingest-token)   # pega el token, Intro y Ctrl-D
+HARNESS_DASHBOARD_SYNC_URL=https://tu-panel.example.com npm run sync
+```
+
+| Variable | Uso |
+| --- | --- |
+| `HARNESS_DASHBOARD_SYNC_URL` | Dirección de la copia. Solo `https://`; `http://` únicamente en `localhost` |
+| `HARNESS_DASHBOARD_INGEST_TOKEN` | El token. Si falta, se lee del archivo |
+| `HARNESS_DASHBOARD_INGEST_TOKEN_FILE` | Por defecto `~/.config/harness-dashboard/ingest-token`; se rechaza si otros usuarios pueden leerlo (`chmod 600`) |
+
+`npm run sync` lee además un archivo `.env` de la raíz, si existe; los demás comandos no. Git y Docker ignoran `.env` y `.env.*`: no pongas secretos en ningún otro archivo del repositorio. Si guardas el token en `.env`, ponle `chmod 600`.
+
+Lo enviado se recuerda en `sync-state.json`, en la carpeta de datos: sin cambios no se envía nada, y lo que no llega se envía la siguiente vez. El servidor nunca borra; para reconstruir la copia, `npm run sync -- --all`. Actualiza primero el servidor y después tu equipo: el servidor rechaza campos que no conoce.
+
+No hay todavía envío automático: llega en la 0.5.0.
+
 ## Dónde están los datos
 
-Nada de tus datos se guarda en el repositorio.
+Nada de tus datos se guarda en el repositorio. Dos recogidas no se ejecutan a la vez: la segunda espera (cerrojo `collect.lock` en la carpeta de datos).
 
 | Dato | Lugar |
 | --- | --- |

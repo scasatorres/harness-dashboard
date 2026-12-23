@@ -8,6 +8,14 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # A throwaway database of this job: no password to keep.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,5 +25,45 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+        env:
+          # The store and cloud tests use this server instead of the in-process one.
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t harness-dashboard .
+      - name: Stops without a database, naming the variable
+        run: |
+          code=0
+          out=$(docker run --rm -e HARNESS_DASHBOARD_INGEST_TOKEN="$(openssl rand -hex 32)" harness-dashboard 2>&1) || code=$?
+          test "$code" = 1
+          echo "$out" | grep -q HARNESS_DASHBOARD_DATABASE_URL
+      - name: Smoke test against Postgres
+        run: |
+          token=$(openssl rand -hex 32)
+          docker run -d --name app --network host \
+            -e HARNESS_DASHBOARD_DATABASE_URL=postgres://postgres@localhost:5432/postgres \
+            -e HARNESS_DASHBOARD_INGEST_TOKEN="$token" harness-dashboard
+          url=http://127.0.0.1:4319
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null "$url/"
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          body='{"catalog":{"skills":[],"preloadedBy":{}}}'
+          send() { status -X POST "$url/api/ingest" -H "authorization: Bearer $1" -H 'content-type: application/json' -d "$body"; }
+          test "$(status "$url/api/meta")" = 401
+          test "$(send wrong)" = 401
+          test "$(send "$token")" = 200
+          docker stop app
+          test "$(docker inspect -f '{{.State.ExitCode}}' app)" = 0
+      - name: Container log
+        if: failure()
+        run: docker logs app

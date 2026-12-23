@@ -142,6 +142,9 @@ watch(session.error, (error) => {
           <div v-html="renderMarkdown(report.markdown)"></div>
         </div>
       </template>
+      <p v-else-if="data.syncedAt !== undefined" class="empty small">
+        Los informes no salen de tu equipo: solo se ven en el panel local.
+      </p>
       <p v-else-if="!data.vaultAvailable" class="empty small">
         No hay ningún vault configurado. Configúralo en el harness para ver aquí los informes.
       </p>

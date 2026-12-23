@@ -57,6 +57,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 
 ## Componentes
 - **Navegación:** Resumen, Agentes, Skills, Sesiones. Arriba; en móvil, barra inferior fija. Sin secciones futuras.
+- **Última sincronización** (solo en la copia en la nube): una nota `muted` sobre el contenido, en todas las pantallas; «todavía ninguna» antes del primer envío. Allí el informe de una sesión se sustituye por una línea que dice que solo se ve en el panel local.
 - **Filtros** (periodo 7 días por defecto, 30 días, todo; proyecto; interruptor «Incluir pruebas»): en móvil, plegados con su resumen. Debajo se dice cuánto se oculta de pruebas.
 - **Regla de cuota:** barra de 22 px con marcas cada 10 % y línea «ahora» (tiempo transcurrido), con % usado, % libre, reinicio y hora de la lectura. No depende de los filtros.
   - Ritmo (usado menos transcurrido): más de 5 puntos, «vas por encima del ritmo»; menos de -5, «vas holgado»; entre medias, «vas al ritmo».
@@ -73,7 +74,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
 - **Estados comunes:** cargando (esqueleto y texto), error (con «Reintentar»), filtro sin resultados (con acción para salir), líneas ilegibles omitidas (aviso), sin vault y sesión sin informe.
 
 ## Datos
-Los datos de quien usa el panel se quedan en su equipo o en su vault; nunca en el repositorio. Maquetas, pruebas y ejemplos usan datos inventados.
+Los datos de quien usa el panel se quedan en su equipo o en su vault y, si despliega su copia, en su base de datos (nunca informes, mensajes ni rutas); nunca en el repositorio. Maquetas, pruebas y ejemplos usan datos inventados.
 
 ## Movimiento
 Solo responde a acciones (interruptor, 150 ms con salida suave). Nada al cargar. Se respeta `prefers-reduced-motion`.

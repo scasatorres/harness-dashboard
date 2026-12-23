@@ -15,9 +15,9 @@ import type {
   SessionAgentRow,
   SessionDetailResponse,
   SessionListRow,
-  SessionPart,
+  UsagePart,
   SessionRow,
-  SessionSummary,
+  UsageSummary,
   SessionsResponse,
   SkillRow,
   SkillStatus,
@@ -38,7 +38,7 @@ const SKILL_LABELS: Record<string, string> = {
   'deep-research': 'Investigación',
 }
 
-function skillLabel(skill: SessionPart['skill']): string {
+function skillLabel(skill: UsagePart['skill']): string {
   if (skill === undefined) return 'Skill desconocida'
   if (skill === null) return 'Sin skill'
   return SKILL_LABELS[skill.slice(skill.lastIndexOf(':') + 1)] ?? skill
@@ -60,28 +60,28 @@ export function periodStart(period: Filters['period'], now: Date): string {
   return addDays(localDay(now), period === '7d' ? -6 : -29)
 }
 
-const parts = (s: SessionSummary) => Object.entries(s.parts)
+const parts = (s: UsageSummary) => Object.entries(s.parts)
 
-const extraOf = (session: SessionSummary) => unattributed(session, localDay)
+const extraOf = (session: UsageSummary) => unattributed(session, localDay)
 
-function activeDays(session: SessionSummary): string[] {
+function activeDays(session: UsageSummary): string[] {
   const days = parts(session).flatMap(([, p]) => [...p.usage.map((u) => u.day), ...p.skills.map((k) => k.day)])
   const extra = extraOf(session)
   if (extra) days.push(extra.day)
   return days
 }
 
-const activeSince = (session: SessionSummary, start: string) => activeDays(session).some((d) => d >= start)
+const activeSince = (session: UsageSummary, start: string) => activeDays(session).some((d) => d >= start)
 
-export function firstDay(sessions: SessionSummary[]): string | null {
+export function firstDay(sessions: UsageSummary[]): string | null {
   let first: string | null = null
   for (const s of sessions) for (const d of activeDays(s)) if (!first || d < first) first = d
   return first
 }
 
-export const realSessions = (sessions: SessionSummary[]) => sessions.filter((s) => !s.isTest)
+export const realSessions = (sessions: UsageSummary[]) => sessions.filter((s) => !s.isTest)
 
-export function daysOfData(sessions: SessionSummary[], now: Date): number {
+export function daysOfData(sessions: UsageSummary[], now: Date): number {
   const first = firstDay(sessions)
   if (!first) return 0
   return Math.round((Date.parse(localDay(now)) - Date.parse(first)) / 86_400_000) + 1
@@ -159,17 +159,17 @@ function group<T>(map: Map<string, T>, key: string, create: () => T): T {
 const byCost = (a: Amount, b: Amount) => (b.costUsd ?? -1) - (a.costUsd ?? -1) || b.totalTokens - a.totalTokens
 
 interface Selection {
-  sessions: SessionSummary[]
+  sessions: UsageSummary[]
   start: string
   context: ResponseContext
-  buckets: (s: SessionSummary) => UsageBucket[]
-  extras: (sessions: SessionSummary[]) => Unattributed[]
+  buckets: (s: UsageSummary) => UsageBucket[]
+  extras: (sessions: UsageSummary[]) => Unattributed[]
 }
 
-function select(all: SessionSummary[], filters: Filters, now: Date): Selection {
+function select(all: UsageSummary[], filters: Filters, now: Date): Selection {
   const start = periodStart(filters.period, now)
-  const buckets = (s: SessionSummary) => parts(s).flatMap(([, p]) => p.usage.filter((u) => u.day >= start))
-  const extras = (list: SessionSummary[]) =>
+  const buckets = (s: UsageSummary) => parts(s).flatMap(([, p]) => p.usage.filter((u) => u.day >= start))
+  const extras = (list: UsageSummary[]) =>
     list.flatMap((s) => {
       const extra = extraOf(s)
       return extra && extra.day >= start ? [extra] : []
@@ -261,7 +261,7 @@ function agentRows(selection: Selection): AgentRow[] {
     .sort(byCost)
 }
 
-export function buildOverview(all: SessionSummary[], filters: Filters, now = new Date()): OverviewResponse {
+export function buildOverview(all: UsageSummary[], filters: Filters, now = new Date()): OverviewResponse {
   const selection = select(all, filters, now)
   const buckets = selection.sessions.flatMap(selection.buckets)
   const extras = selection.extras(selection.sessions)
@@ -324,7 +324,7 @@ export function buildOverview(all: SessionSummary[], filters: Filters, now = new
   }
 }
 
-export function buildAgents(all: SessionSummary[], filters: Filters, now = new Date()): AgentsResponse {
+export function buildAgents(all: UsageSummary[], filters: Filters, now = new Date()): AgentsResponse {
   const selection = select(all, filters, now)
   const buckets = selection.sessions.flatMap(selection.buckets)
   const agents = agentRows(selection)
@@ -341,7 +341,7 @@ interface SkillCount {
   sessions: Set<string>
 }
 
-function countSkills(sessions: SessionSummary[], start: string): Map<string, SkillCount> {
+function countSkills(sessions: UsageSummary[], start: string): Map<string, SkillCount> {
   const counts = new Map<string, SkillCount>()
   for (const s of sessions) {
     for (const [, p] of parts(s)) {
@@ -357,7 +357,7 @@ function countSkills(sessions: SessionSummary[], start: string): Map<string, Ski
 }
 
 export function buildSkills(
-  all: SessionSummary[],
+  all: UsageSummary[],
   catalog: Catalog,
   mandatory: string[],
   filters: Filters,
@@ -383,7 +383,7 @@ export function buildSkills(
     uses: inPeriod.get(name)?.uses ?? 0,
     sessions: inPeriod.get(name)?.sessions.size ?? 0,
     lastUsed: lastUsed.get(name) ?? null,
-    preloadedBy: catalog.preloadedBy[name] ?? [],
+    preloadedBy: Object.hasOwn(catalog.preloadedBy, name) ? catalog.preloadedBy[name]! : [],
   })
   const status = (r: SkillRow): SkillStatus => {
     if (!r.installed) return 'not-installed'
@@ -407,7 +407,7 @@ export function buildSkills(
   }
 }
 
-export function sessionRow(session: SessionSummary): SessionRow {
+export function sessionRow(session: UsageSummary): SessionRow {
   const list = parts(session).map(([, p]) => p)
   const startedAt = list.flatMap((p) => p.firstAt ?? []).sort()[0] ?? null
   const endedAt = list.flatMap((p) => p.lastAt ?? []).sort().at(-1) ?? null
@@ -432,7 +432,7 @@ export function sessionRow(session: SessionSummary): SessionRow {
   }
 }
 
-export function buildSessions(all: SessionSummary[], filters: Filters, now = new Date()): SessionsResponse {
+export function buildSessions(all: UsageSummary[], filters: Filters, now = new Date()): SessionsResponse {
   const selection = select(all, filters, now)
   const rows: SessionListRow[] = selection.sessions.map((s) => ({
     ...sessionRow(s),
@@ -446,7 +446,7 @@ export function buildSessions(all: SessionSummary[], filters: Filters, now = new
 }
 
 export function buildSessionDetail(
-  session: SessionSummary,
+  session: UsageSummary,
   mandatory: string[],
 ): Omit<SessionDetailResponse, 'reports' | 'vaultAvailable'> {
   const rows = new Map<string, { agent: string; skill: string | null; model: string; total: Total }>()
@@ -486,4 +486,4 @@ export function buildSessionDetail(
 }
 
 /** Sessions without any usage or skill carry no information and are left out. */
-export const hasActivity = (session: SessionSummary) => activeDays(session).length > 0
+export const hasActivity = (session: UsageSummary) => activeDays(session).length > 0

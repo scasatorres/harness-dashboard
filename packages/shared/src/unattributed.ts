@@ -1,5 +1,5 @@
 import { bucketCost, modelKey } from './pricing'
-import type { SessionSummary, TokenCounts } from './types'
+import type { UsageSummary, TokenCounts } from './types'
 
 // Smaller differences come from rounding.
 const MIN_USD = 0.0001
@@ -14,7 +14,7 @@ export interface Unattributed {
 const KINDS = ['input', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead', 'output'] as const
 
 /** What Claude Code's `cost-state` reports beyond the logged messages, never negative. */
-export function unattributed(session: SessionSummary, localDay: (date: Date) => string): Unattributed | null {
+export function unattributed(session: UsageSummary, localDay: (date: Date) => string): Unattributed | null {
   const state = session.parts.main?.costState
   const parts = Object.values(session.parts)
   if (!state || parts.some((p) => p.foreignMessages)) return null

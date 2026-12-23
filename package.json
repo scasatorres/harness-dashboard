@@ -1,6 +1,6 @@
 {
   "name": "harness-dashboard",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,21 +16,26 @@
     "start": "tsx apps/api/src/start.ts",
     "dev:web": "vite apps/web",
     "collect": "tsx packages/collector/src/cli.ts",
+    "sync": "tsx packages/collector/src/sync-cli.ts",
     "setup": "tsx packages/collector/src/setup-cli.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit && node apps/web/typecheck.cjs -p apps/web/tsconfig.json --noEmit && tsc -p e2e/tsconfig.json"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@playwright/test": "^1.66.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@vue/test-utils": "^2.6.0",
     "happy-dom": "^21.0.4",
-    "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "typescript-js": "npm:typescript@~6.0",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4"
+  },
+  "dependencies": {
+    "tsx": "^4.23.16"
   }
 }
