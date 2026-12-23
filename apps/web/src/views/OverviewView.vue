@@ -1,0 +1,108 @@
+<script setup lang="ts">
+import { UNATTRIBUTED, type OverviewResponse, type QuotaResponse } from '@harness-dashboard/shared'
+import { computed } from 'vue'
+import ContextNotes from '../components/ContextNotes.vue'
+import CostNote from '../components/CostNote.vue'
+import DailyChart from '../components/DailyChart.vue'
+import EmptyFiltered from '../components/EmptyFiltered.vue'
+import FilterBar from '../components/FilterBar.vue'
+import ModelTag from '../components/ModelTag.vue'
+import NoData from '../components/NoData.vue'
+import QuotaPanel from '../components/QuotaPanel.vue'
+import RankList from '../components/RankList.vue'
+import ScreenState from '../components/ScreenState.vue'
+import UnattributedNote from '../components/UnattributedNote.vue'
+import { PERIOD_PHRASE, filters } from '../composables/filters'
+import { useMeta } from '../composables/meta'
+import { useResource } from '../composables/useResource'
+import { agentRank } from '../lib/agents'
+import { withFilters } from '../lib/api'
+import { formatTokens, formatUsd } from '../lib/format'
+import { familyOf, modelName } from '../lib/models'
+
+const meta = useMeta()
+const quota = useResource<QuotaResponse>('/api/quota')
+const overview = useResource<OverviewResponse>(() => withFilters('/api/overview', filters))
+
+const data = overview.data
+const noSessions = computed(() => meta.data.value?.sessionCount === 0)
+
+function retry() {
+  void overview.reload()
+  void quota.reload()
+  void meta.reload()
+}
+
+const models = computed(() =>
+  (data.value?.models ?? []).flatMap((m) =>
+    m.costUsd === null
+      ? []
+      : [
+          {
+            name: m.isUnattributed ? 'Sin atribuir' : modelName(m.model),
+            costUsd: m.costUsd,
+            share: m.sharePercentage,
+            style: m.model === UNATTRIBUTED ? 's-unattributed' : `s-${familyOf(m.model)}`,
+          },
+        ],
+  ),
+)
+const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.costUsd === null))
+</script>
+
+<template>
+  <h1>Resumen</h1>
+  <ScreenState :loaded="!!data" :error="overview.error.value ?? quota.error.value" @retry="retry" />
+
+  <QuotaPanel v-if="quota.data.value" :quota="quota.data.value" />
+
+  <NoData v-if="data && noSessions" />
+  <template v-else-if="data">
+    <FilterBar />
+    <ContextNotes :context="data" />
+    <EmptyFiltered v-if="data.agents.length === 0" :context="data" />
+    <template v-else>
+      <section aria-labelledby="daily-title">
+        <div class="sh">
+          <h2 id="daily-title">Coste equivalente por día</h2>
+          <p class="total">
+            <span class="big2">{{ formatUsd(data.total.costUsd) }}</span> {{ PERIOD_PHRASE[data.filters.period] }}
+          </p>
+        </div>
+        <p v-if="data.unpricedModels.length" class="notice">
+          El total no incluye
+          <template v-for="(item, i) in data.unpricedModels" :key="item.model">
+            <template v-if="i > 0">, </template>{{ formatTokens(item.tokens) }} de tokens de
+            <ModelTag :model="item.model" unpriced silent />
+          </template>
+          sin precio.
+        </p>
+        <p v-if="data.daysOfData > 0 && data.daysOfData < 30" class="notice">
+          Solo hay {{ data.daysOfData }} {{ data.daysOfData === 1 ? 'día' : 'días' }} de datos: «30 días» y «Todo»
+          muestran lo mismo.
+        </p>
+        <DailyChart :days="data.daily" />
+        <CostNote />
+      </section>
+
+      <div class="two">
+        <section aria-labelledby="agents-title">
+          <div class="sh keep">
+            <h2 id="agents-title">Agentes que más gastan</h2>
+            <RouterLink to="/agentes">Ver todos</RouterLink>
+          </div>
+          <RankList :items="agentRank(data.agents).slice(0, 5)" />
+        </section>
+        <section aria-labelledby="models-title">
+          <div class="sh"><h2 id="models-title">Modelos</h2></div>
+          <RankList :items="models" />
+          <UnattributedNote v-if="data.models.some((m) => m.isUnattributed)" />
+          <p v-for="row in unpricedRows" :key="row.model" class="unpriced-row">
+            <ModelTag :model="row.model" unpriced />
+            <span>sin precio, {{ formatTokens(row.totalTokens) }} tokens</span>
+          </p>
+        </section>
+      </div>
+    </template>
+  </template>
+</template>

@@ -29,7 +29,7 @@ Variables del tema de Tailwind. Sigue al sistema; el botón «Tema» recorre sis
 | `k2` | `#6d2f1c` | `#a9674e` | lectura de caché |
 | `k3` | `#2a2520` | `#eee8dd` | salida |
 
-Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno liso; Sonnet, círculo y rayado; Haiku, rombo y punteado; sin precio, cuadrado discontinuo.
+Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno liso; Sonnet, círculo y rayado; Haiku, rombo y punteado; sin precio, cuadrado discontinuo. Un modelo con precio que no sea Opus, Sonnet ni Haiku: triángulo en `ink` (barras en `ink` con rayas horizontales). «Sin atribuir» (coste que no aparece en los mensajes; no es un modelo): cuadrado y barra en `none` con rayado diagonal denso, en sentido contrario al de Sonnet.
 
 ## Tipografía
 - Títulos, cifras grandes, títulos de sesión e informe: **Source Serif 4** (licencia OFL), peso 500, incluida en el proyecto (`@fontsource/source-serif-4`), sin CDN. Reserva: Charter, Georgia. La maqueta no lleva el archivo: la usa si está instalada y si no, la reserva.

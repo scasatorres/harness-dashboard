@@ -145,8 +145,10 @@ export interface ModelRow extends Amount {
 
 export interface DayRow {
   day: string
-  /** Includes `unattributedUsd`. */
-  costUsd: number
+  /** Includes `unattributedUsd`. Null when none of the day's usage has a price. */
+  costUsd: number | null
+  /** Models with usage that day that `costUsd` leaves out. */
+  unpriced: string[]
   byModel: Record<string, number>
   unattributedUsd: number
 }
