@@ -9,6 +9,12 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 - Asistente de puesta en marcha en la nube (`scripts/deploy-wizard.sh`).
 - Archivo de bloqueo de los proveedores de Terraform.
 
+### Seguridad
+
+- El secreto de sesión ya no se guarda en el estado de Terraform. Para cambiarlo, sube `TF_VAR_session_secret_version`.
+- Las previsualizaciones de Vercel exigen iniciar sesión en Vercel.
+- Al actualizar, ejecuta el asistente: aplica la infraestructura y publica. Tendrás que volver a entrar en la web.
+
 ### Corregido
 
 - En Vercel, la portada (`/`) daba error: la petición llegaba a la API en vez de a la página.

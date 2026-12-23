@@ -249,7 +249,7 @@ stop_wrong_domain() {
 # undo it, and another region means replacing the database.
 remember_options() {
   local key value
-  for key in TF_VAR_domain TF_VAR_vercel_team TF_VAR_neon_region TF_VAR_neon_history_retention_seconds TF_VAR_timezone; do
+  for key in TF_VAR_domain TF_VAR_vercel_team TF_VAR_neon_region TF_VAR_neon_history_retention_seconds TF_VAR_timezone TF_VAR_session_secret_version; do
     if [[ -n "${!key:-}" ]]; then
       write_env "$key" "${!key}"
     else

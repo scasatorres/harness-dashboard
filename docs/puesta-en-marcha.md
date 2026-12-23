@@ -41,7 +41,7 @@ export TF_VAR_timezone=Europe/Madrid
 export TF_VAR_neon_org_id=<organización de Neon>
 ```
 
-Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas).
+Opcionales: `TF_VAR_domain`, `TF_VAR_vercel_team`, `TF_VAR_neon_region` (por defecto `aws-eu-central-1`) y `TF_VAR_neon_history_retention_seconds` (por defecto 21600, 6 horas). Para cambiar el secreto de sesión, sube `TF_VAR_session_secret_version` (por defecto 1), aplica y vuelve a desplegar.
 
 ## 4. Infraestructura
 
@@ -68,7 +68,7 @@ Si el `import` falla, repítelo antes de cualquier `apply`.
 
 Las funciones de Vercel se colocan junto a la base de datos según `TF_VAR_neon_region` (`aws-eu-central-1` → `fra1`); solo valen las regiones de AWS de Neon. Tras desplegar, comprueba la región en el resumen del despliegue.
 
-Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
+Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y un secreto de sesión aleatorios. El secreto de sesión no queda en el estado, y las previsualizaciones piden iniciar sesión en Vercel. La dirección de la base de datos no se guarda en el estado ni se muestra: pasa de Neon a Vercel. Si la necesitas, está en la consola de Neon.
 
 Haz copia del archivo de estado en un sitio seguro. Si lo pierdes, hay que importar los recursos (`terraform import`).
 
