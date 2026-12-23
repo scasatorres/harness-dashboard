@@ -940,16 +940,16 @@
     .opt:hover,.out:hover,.bar:hover {
       background: var(--hover);
     }
-  }
-  .btn:hover {
-    filter: brightness(1.08);
-  }
-  .sh a:hover,.back:hover,.link:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-  }
-  .switch:hover .track {
-    border-color: var(--ink);
+    .btn:hover {
+      filter: brightness(1.08);
+    }
+    .sh a:hover,.back:hover,.link:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+    }
+    .switch:hover .track {
+      border-color: var(--ink);
+    }
   }
   .rank > li {
     border-radius: 4px;
@@ -974,6 +974,10 @@
   @media (max-width:359px) {
     .refresh svg {
       display: none;
+    }
+    /* Without the icon, the time shows that it is busy. */
+    .refresh[aria-busy=true] b {
+      opacity: .4;
     }
   }
   @media (prefers-reduced-motion:reduce) {

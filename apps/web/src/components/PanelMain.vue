@@ -16,7 +16,7 @@ const menu = useTemplateRef('menu')
 const leaving = ref(false)
 const failed = ref(false)
 
-async function leave() {
+async function leave(fromMenu: boolean) {
   if (leaving.value) return
   leaving.value = true
   // The notice stays during a retry: it holds the button being pressed.
@@ -24,7 +24,8 @@ async function leave() {
     await signOut()
   } catch {
     failed.value = true
-    menu.value?.closeAndFocus()
+    // A retry keeps the focus on its own button.
+    if (fromMenu) menu.value?.closeAndFocus()
   } finally {
     leaving.value = false
   }
@@ -34,11 +35,11 @@ async function leave() {
 <template>
   <Teleport defer to="#header-tools">
     <RefreshButton :meta="metaData" :failed="!!meta.error.value" />
-    <UserMenu ref="menu" :sign-out="isCloud" :leaving="leaving" @leave="leave" />
+    <UserMenu ref="menu" :sign-out="isCloud" :leaving="leaving" @leave="leave(true)" />
   </Teleport>
   <div v-if="failed" role="alert" class="notice signout-failed">
     <p><strong>No se ha podido cerrar la sesión.</strong> Sigue abierta en este navegador. Comprueba tu conexión.</p>
-    <button type="button" class="link" :aria-disabled="leaving" @click="leave">
+    <button type="button" class="link" :aria-disabled="leaving" @click="leave(false)">
       {{ leaving ? 'Cerrando sesión…' : 'Volver a intentarlo' }}
     </button>
   </div>

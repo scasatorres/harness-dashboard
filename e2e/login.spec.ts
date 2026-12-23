@@ -154,6 +154,12 @@ for (const [state, syncedAt] of [
     const value = page.locator('.refresh b')
     await expect(value).toHaveText(syncedAt ? /2024/ : 'todavía ninguna')
     expect(await value.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    // The narrowest width that still shows the icon.
+    await page.setViewportSize({ width: 360, height: 800 })
+    for (const part of await page.locator('.refresh b, .refresh small').all()) {
+      expect(await part.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+    }
+    await fits(page)
     await fits(page)
   })
 }
