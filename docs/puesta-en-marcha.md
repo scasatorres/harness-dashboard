@@ -4,6 +4,8 @@ Tu copia del panel: Vercel sirve la web y la API, Neon guarda los datos, entras 
 
 **Las claves no se pegan en un chat ni se guardan en el repositorio.** Se escriben en la terminal y viven en variables de entorno de esa sesión.
 
+**Con asistente:** `./scripts/deploy-wizard.sh` te lleva por estos pasos en tu terminal, abre cada página y pide confirmación antes de crear, publicar o activar nada. Necesita Node, `jq` y Terraform instalados. Lo que sigue es el mismo recorrido a mano.
+
 ## 1. Requisitos
 
 - Node 22.12 o posterior, `jq` y este repositorio con `npm ci` hecho.

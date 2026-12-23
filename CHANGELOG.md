@@ -2,6 +2,13 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.5.1 - 2026-12-23
+
+### Añadido
+
+- Asistente de puesta en marcha en la nube (`scripts/deploy-wizard.sh`).
+- Archivo de bloqueo de los proveedores de Terraform.
+
 ## 0.5.0 - 2026-12-23
 
 ### Novedades
