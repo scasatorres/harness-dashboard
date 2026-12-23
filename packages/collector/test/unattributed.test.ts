@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
@@ -138,6 +138,17 @@ describe('generic agent', () => {
     expect(note).toContain('| Agente genérico |')
     expect(note).toContain('| Revisión de seguridad |')
     expect(note).not.toContain('general-purpose')
+  })
+
+  it('keeps the launch skill, not one loaded half way through', async () => {
+    await log('g', assistant(DAY, 'main'))
+    await sub('a', 'general-purpose', {})
+    const path = join(env.home, '.claude/projects/demo/g/subagents/agent-a.jsonl')
+    const later = { ...JSON.parse((await readFile(path, 'utf8')).trim().split('\n')[0]!), attributionSkill: 'research' }
+    later.message = { ...later.message, id: 'later' }
+    await appendFile(path, `${JSON.stringify(later)}\n`)
+    const row = buildAgents(await load(), ALL, NOW).agents.find((a) => a.agent === 'general-purpose')!
+    expect(row.bySkill!.map((s) => s.label)).toEqual(['Sin skill'])
   })
 
   it('says the skill is unknown for an old summary whose log is gone', async () => {

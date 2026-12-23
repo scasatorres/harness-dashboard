@@ -145,7 +145,7 @@ const lines = computed(() =>
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Total</th>
+              <th scope="row">{{ data.unattributedUsd > 0 ? 'Total, con lo no asignado' : 'Total' }}</th>
               <td data-l="Lanzamientos" class="n">{{ formatInt(data.total.launches) }}</td>
               <td class="empty-cell"></td>
               <td v-for="kind in KINDS" :key="kind.label" :data-l="kind.label" class="n">
