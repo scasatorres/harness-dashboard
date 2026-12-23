@@ -188,7 +188,10 @@ repair_project_state() {
     terraform -chdir=infra state rm -backup="$STATE.before-reimport" "$address"
   fi
   say "Vuelvo a importar el proyecto de Vercel en el estado de Terraform."
-  terraform -chdir=infra import -input=false "$address" "$id"
+  terraform -chdir=infra import -input=false "$address" "$id" || {
+    warn "No he podido importar el proyecto. Si ya lo borraste en Vercel, borra $pending y vuelve a ejecutar."
+    return 1
+  }
   rm -f "$pending"
 }
 
@@ -221,7 +224,10 @@ pin_vercel_project() {
 # can belong to someone else, who would receive the token and the data.
 check_public_domain() {
   local host="${PUBLIC_URL#https://}"
-  vercel_api "/v9/projects/$VERCEL_PROJECT_ID/domains/$host$VERCEL_QUERY" 2>/dev/null \
+  local answer
+  answer=$(vercel_api "/v9/projects/$VERCEL_PROJECT_ID/domains/$host$VERCEL_QUERY") \
+    || stop_wrong_domain "No he podido confirmar $host (error de arriba). Un 404 significa que no es de tu proyecto; si es otra cosa (red, token), solo vuelve a ejecutar."
+  printf '%s' "$answer" \
     | jq -e --arg id "$VERCEL_PROJECT_ID" '.projectId == $id and .verified == true and .redirect == null' >/dev/null \
     || stop_wrong_domain "$host no es un dominio verificado de tu proyecto de Vercel."
   [[ -n "${TF_VAR_domain:-}" ]] || return 0
@@ -237,6 +243,20 @@ stop_wrong_domain() {
   say "Si no es la tuya, quítala de los orígenes del cliente de Google y usa otro nombre."
   say "Si usas un dominio propio, configura su DNS. Después vuelve a ejecutar el asistente."
   exit 1
+}
+
+# Optional settings are remembered: running again without one would make Terraform
+# undo it, and another region means replacing the database.
+remember_options() {
+  local key value
+  for key in TF_VAR_domain TF_VAR_vercel_team TF_VAR_neon_region TF_VAR_neon_history_retention_seconds TF_VAR_timezone; do
+    if [[ -n "${!key:-}" ]]; then
+      write_env "$key" "${!key}"
+    else
+      value=$(_existing "$key" || true)
+      [[ -z "$value" ]] || export "$key=$value"
+    fi
+  done
 }
 
 run_wizard() {
@@ -257,6 +277,7 @@ mkdir -p "$CONFIG_DIR/terraform"
 ENV_FILE="$CONFIG_DIR/deploy.env"
 
 banner "harness-dashboard: tu copia en la nube"
+remember_options
 
 stage "Requisitos"
 for tool in node npm npx jq curl terraform; do

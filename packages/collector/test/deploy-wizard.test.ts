@@ -95,6 +95,20 @@ describe.skipIf(!hasJq)('repair_project_state', { timeout: 30_000 }, () => {
 })
 
 // The whole wizard, on a copy of the script so that it writes in the temporary folder.
+describe('remember_options', () => {
+  it('keeps an optional setting for a later run without it', () => {
+    const options = join(root, 'deploy.env')
+    const run = (extra: Record<string, string>) =>
+      spawnSync(
+        'bash',
+        ['-c', 'source "$1"; ENV_FILE="$2"; remember_options >/dev/null; bash -c \'printf %s "$TF_VAR_neon_region"\'', 'test', script, options],
+        { env: env(extra), encoding: 'utf8' },
+      )
+    expect(run({ TF_VAR_neon_region: 'aws-us-east-1' }).stdout).toBe('aws-us-east-1')
+    expect(run({}).stdout).toBe('aws-us-east-1')
+  })
+})
+
 // Each test starts bash and fake programs: slow while the whole suite runs.
 describe.skipIf(!hasJq)('deploy wizard', { timeout: 30_000 }, () => {
   let answers: Record<string, string>
