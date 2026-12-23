@@ -15,4 +15,5 @@ RUN npm ci --omit=dev --workspace @harness-dashboard/api --include-workspace-roo
 COPY --from=web /app/apps/web/dist ./apps/web/dist
 USER node
 EXPOSE 4319
-CMD ["node", "--import", "tsx", "apps/api/src/start.ts"]
+# Always cloud mode: without its variables it stops and says which one is missing.
+CMD ["node", "--import", "tsx", "apps/api/src/start-cloud.ts"]
