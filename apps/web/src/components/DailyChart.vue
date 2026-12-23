@@ -59,15 +59,17 @@ function render() {
   }
   const text = { color: token('muted'), fontSize: narrow.value ? 10.5 : 12, fontFamily: token('sans') }
   const labelled = props.days.length <= MAX_LABELLED
+  // A week fits on a phone only with weekday and number on two lines.
+  const stacked = narrow.value && props.days.length <= 7
 
   chart.setOption(
     {
       animation: false,
-      grid: { ...PLOT, outerBoundsMode: 'none' },
+      grid: { ...PLOT, bottom: stacked ? 38 : PLOT.bottom, outerBoundsMode: 'none' },
       xAxis: {
         type: 'category',
-        data: props.days.map((d) => formatDay(d.day)),
-        axisLabel: { ...text, hideOverlap: true },
+        data: props.days.map((d) => (stacked ? formatDay(d.day).replace(' ', '\n') : formatDay(d.day))),
+        axisLabel: stacked ? { ...text, interval: 0, lineHeight: 13 } : { ...text, hideOverlap: true },
         axisTick: { show: false },
         axisLine: { lineStyle: { color: token('line') } },
       },

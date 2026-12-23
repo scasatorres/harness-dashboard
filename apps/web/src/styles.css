@@ -52,7 +52,7 @@ button,select,input{font:inherit;color:inherit}
 .btn{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 section{margin:3rem 0}
 .sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.25rem 1rem;margin-bottom:1rem}.sh p{margin:0}
-.sh a{min-height:44px;display:inline-flex;align-items:center}
+.sh a{min-height:44px;display:inline-flex;align-items:center}.sh.keep{flex-wrap:nowrap}.sh.keep h2{min-width:0}.sh.keep a{white-space:nowrap}
 .quota{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1.5rem;margin-top:0}
 .windows{display:grid;gap:2rem}
 .wh{display:grid;gap:.1rem}.wh p{margin:0}
@@ -81,7 +81,7 @@ section{margin:3rem 0}
 .switch input:checked+.track{background:var(--accent);border-color:var(--accent)}.switch input:checked+.track:after{transform:translateX(16px);background:var(--on-accent)}
 .switch input:focus-visible+.track{outline:3px solid var(--accent);outline-offset:3px}
 .hidden-note{font-size:.875rem;color:var(--muted)}
-.notice{background:var(--warn-bg);border-radius:10px;padding:.75rem 1rem;max-width:none;margin:1rem 0}
+.notice{background:var(--warn-bg);border-radius:10px;padding:.75rem 1rem;max-width:none;margin:1rem 0}.notice .model{margin-right:0}
 .empty{border:1px dashed var(--control);border-radius:14px;padding:2rem 1.25rem;margin:2rem 0}.empty.small{padding:1rem;margin:0}
 .loading .skel{height:6rem;background:var(--line);border-radius:14px;margin:1rem 0;opacity:.6}.loading .skel.short{height:2.5rem;width:60%}
 .legend{display:flex;flex-wrap:wrap;gap:.25rem .75rem;margin-bottom:1rem;font-size:.875rem}

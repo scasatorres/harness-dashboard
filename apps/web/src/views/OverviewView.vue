@@ -11,6 +11,7 @@ import NoData from '../components/NoData.vue'
 import QuotaPanel from '../components/QuotaPanel.vue'
 import RankList from '../components/RankList.vue'
 import ScreenState from '../components/ScreenState.vue'
+import UnattributedNote from '../components/UnattributedNote.vue'
 import { PERIOD_PHRASE, filters } from '../composables/filters'
 import { useMeta } from '../composables/meta'
 import { useResource } from '../composables/useResource'
@@ -86,7 +87,7 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
 
       <div class="two">
         <section aria-labelledby="agents-title">
-          <div class="sh">
+          <div class="sh keep">
             <h2 id="agents-title">Agentes que más gastan</h2>
             <RouterLink to="/agentes">Ver todos</RouterLink>
           </div>
@@ -95,6 +96,7 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
         <section aria-labelledby="models-title">
           <div class="sh"><h2 id="models-title">Modelos</h2></div>
           <RankList :items="models" />
+          <UnattributedNote v-if="data.models.some((m) => m.isUnattributed)" />
           <p v-for="row in unpricedRows" :key="row.model" class="unpriced-row">
             <ModelTag :model="row.model" unpriced />
             <span>sin precio, {{ formatTokens(row.totalTokens) }} tokens</span>

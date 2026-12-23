@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnattributedNote from '../components/UnattributedNote.vue'
 import type { AgentRow, AgentsResponse, TokenCounts } from '@harness-dashboard/shared'
 import { computed, ref } from 'vue'
 import ContextNotes from '../components/ContextNotes.vue'
@@ -83,9 +84,7 @@ const share = (row: AgentRow) => (row.sharePercentage === null ? NO_PRICE : form
         <p v-if="data.unpricedModels.length" class="note">
           Los tokens de modelos sin precio quedan fuera del total de coste y de los porcentajes.
         </p>
-        <p v-if="hasUnattributed" class="note">
-          «Sin atribuir» es lo que Claude Code cuenta en una sesión y no aparece en sus mensajes.
-        </p>
+        <UnattributedNote v-if="hasUnattributed" />
         <div class="legend">
           <span v-for="(kind, i) in KINDS" :key="kind.label" class="model">
             <i :class="`k${i}`" aria-hidden="true"></i>{{ kind.label }}

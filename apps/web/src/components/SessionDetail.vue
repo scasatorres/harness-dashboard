@@ -10,6 +10,7 @@ import { titleOf } from '../lib/sessions'
 import CostNote from './CostNote.vue'
 import ModelTag from './ModelTag.vue'
 import ScreenState from './ScreenState.vue'
+import UnattributedNote from './UnattributedNote.vue'
 
 /** `focus` moves to the detail when the user opened it. */
 const props = defineProps<{ id: string; focus: boolean }>()
@@ -115,6 +116,7 @@ watch(
           </tr>
         </tbody>
       </table>
+      <UnattributedNote v-if="data.agents.some((a) => a.isUnattributed)" />
       <CostNote />
 
       <h3>Skills usadas</h3>
