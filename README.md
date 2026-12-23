@@ -1,10 +1,10 @@
 # harness-dashboard
 
-Panel local, de solo lectura, sobre el uso del harness de Claude Code: cuota, coste equivalente por agente y modelo, skills y sesiones. Esta versión trae la recogida de datos y la API; la interfaz web llega en el siguiente incremento.
+Panel local, de solo lectura, sobre el uso del harness de Claude Code: cuota, coste equivalente por agente y modelo, skills y sesiones. Tiene cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px. Los cambios de cada versión, en `CHANGELOG.md`.
 
 ## Requisitos
 
-- Node 22 o posterior.
+- Node 22.12 o posterior.
 - `jq`, para capturar la cuota.
 
 ## Instalación
@@ -12,7 +12,7 @@ Panel local, de solo lectura, sobre el uso del harness de Claude Code: cuota, co
 ```sh
 npm ci
 npm run setup   # una vez: captura de cuota desde la línea de estado
-npm start       # recoge los datos y arranca en http://127.0.0.1:4319
+npm start       # construye la web, recoge los datos y abre http://127.0.0.1:4319
 ```
 
 `npm run setup` modifica `statusLine` en `~/.claude/settings.json`: guarda antes una copia (`settings.json.harness-dashboard-*.bak`), ejecuta tu comando anterior tal cual y, si no tenías ninguno, instala uno mínimo. Se puede repetir sin efectos; si hay una versión anterior de la captura, la actualiza. Para quitarlo, restaura `statusLine` desde la copia.
@@ -21,10 +21,13 @@ npm start       # recoge los datos y arranca en http://127.0.0.1:4319
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm start` | Recoge, arranca la API (y la web, si está construida) y vuelve a recoger cada 60 s |
+| `npm start` | Construye la web (unos segundos, cada vez), recoge, la sirve con la API, abre el navegador y vuelve a recoger cada 60 s |
+| `npm run build` | Solo construye la web en `apps/web/dist` |
+| `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
 | `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
 | `npm run setup` | Instala la captura de cuota |
 | `npm test` | Tests unitarios |
+| `npm run test:e2e` | Tests en el navegador, con una carpeta personal vacía y temporal. La primera vez: `npx playwright install chromium` |
 | `npm run typecheck` | Comprobación de tipos |
 
 ## Dónde están los datos
