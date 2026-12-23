@@ -25,11 +25,11 @@ describe('vercel build', () => {
     expect(config.routes[0].headers['Content-Security-Policy']).toContain("default-src 'self'")
     expect(config.routes.slice(1)).toEqual([
       { src: '^/api(/.*)?$', dest: '/server' },
+      { src: '^/$', dest: '/index.html' },
       { handle: 'filesystem' },
       { src: '/(.*)', dest: '/index.html' },
     ])
     await stat(join(temp, 'out/static/index.html'))
-    // A function called index would answer "/" instead of the static page.
     expect(await readdir(join(temp, 'out/functions'))).toEqual(['server.func'])
     await stat(join(temp, 'out/functions/server.func/apps/api/migrations/001_init.sql'))
   })

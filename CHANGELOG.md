@@ -11,7 +11,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 ### Corregido
 
-- En Vercel, la portada (`/`) daba error: la función de la API ocupaba esa dirección.
+- En Vercel, la portada (`/`) daba error: la petición llegaba a la API en vez de a la página.
 - El asistente arregla el fallo «Unexpected Identity Change» de Terraform.
 
 ## 0.5.0 - 2026-12-23
