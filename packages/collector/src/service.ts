@@ -9,7 +9,8 @@ import { ensurePrivateDir, writeAtomic } from './storage'
 import { SyncError, loadSyncTarget } from './sync'
 
 export const SERVICE_LABEL = 'com.harness-dashboard.sync'
-const INTERVAL_SECONDS = 60
+// Longer than the 5 minutes the free database stays awake after each delivery.
+const INTERVAL_SECONDS = 15 * 60
 const REPOSITORY = fileURLToPath(new URL('../../../', import.meta.url))
 
 /** Settings of this copy that the service needs too. Never the token itself. */
@@ -83,7 +84,7 @@ export interface Installed {
 }
 
 /**
- * Writes the launchd agent that collects and sends every minute, and loads it.
+ * Writes the launchd agent that collects and sends every 15 minutes, and loads it.
  * Running it again replaces the previous one.
  */
 export async function installService(options: ServiceOptions = {}): Promise<Installed> {

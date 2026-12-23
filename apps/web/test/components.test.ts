@@ -4,7 +4,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import QuotaWindow from '../src/components/QuotaWindow.vue'
-import { REFRESH_MS, useResource, type ResourceHandle } from '../src/composables/useResource'
+import { CLOUD_REFRESH_MS, REFRESH_MS, refreshNow, useResource, type ResourceHandle } from '../src/composables/useResource'
+import { session } from '../src/composables/session'
 
 const NOW = 1_800_000_000
 const show = (state: QuotaWindowState) => mount(QuotaWindow, { props: { window: 'fiveHour', state, now: NOW } }).text()
@@ -67,5 +68,52 @@ describe('useResource', () => {
     wrapper.unmount()
     await vi.advanceTimersByTimeAsync(REFRESH_MS * 2)
     expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('on the deployed copy looks every 15 minutes, only while visible, on return and on demand', async () => {
+    vi.useFakeTimers()
+    let visibility: DocumentVisibilityState = 'visible'
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ n: 1 }))))
+    vi.stubGlobal('fetch', fetch)
+    session.clientId = 'id.apps.googleusercontent.com'
+    const show = (value: DocumentVisibilityState) => {
+      visibility = value
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    try {
+      const wrapper = mount(
+        defineComponent({
+          setup() {
+            useResource('/api/meta')
+            return () => null
+          },
+        }),
+      )
+      await vi.advanceTimersByTimeAsync(CLOUD_REFRESH_MS - 1)
+      expect(fetch).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(fetch).toHaveBeenCalledTimes(2)
+
+      show('hidden')
+      await vi.advanceTimersByTimeAsync(CLOUD_REFRESH_MS * 3)
+      expect(fetch).toHaveBeenCalledTimes(2)
+      show('visible')
+      await flushPromises()
+      expect(fetch).toHaveBeenCalledTimes(3)
+
+      refreshNow()
+      await flushPromises()
+      expect(fetch).toHaveBeenCalledTimes(4)
+
+      wrapper.unmount()
+      show('visible')
+      refreshNow()
+      await vi.advanceTimersByTimeAsync(CLOUD_REFRESH_MS)
+      expect(fetch).toHaveBeenCalledTimes(4)
+    } finally {
+      session.clientId = ''
+      state.mockRestore()
+    }
   })
 })

@@ -1,10 +1,17 @@
-import { computed, onScopeDispose, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { ApiError, getJson } from '../lib/api'
 import { isCloud } from './session'
 
 export const REFRESH_MS = 60_000
-/** The deployed copy receives data every minute, so it looks twice as often. */
-export const CLOUD_REFRESH_MS = 30_000
+/**
+ * The deployed copy receives data every 15 minutes, and every request wakes its
+ * database: it only looks that often, and only while the page is visible.
+ */
+export const CLOUD_REFRESH_MS = 15 * 60_000
+
+const requested = ref(0)
+/** Reloads every resource on screen now. */
+export const refreshNow = () => void requested.value++
 
 export interface Resource<T> {
   data: T | null
@@ -14,8 +21,9 @@ export interface Resource<T> {
 }
 
 /**
- * Loads `url` and refreshes it every minute, or every 30 seconds on the deployed copy. With `keep`, the previous answer stays on
- * screen while a new URL loads; without it, only the answer of the current URL shows.
+ * Loads `url` and refreshes it every minute. On the deployed copy: every 15 minutes while visible, when the page
+ * comes back into view and on `refreshNow`. With `keep`, the previous answer stays on screen while a new URL
+ * loads; without it, only the answer of the current URL shows.
  */
 export function useResource<T>(url: MaybeRefOrGetter<string | null>, { keep = true } = {}) {
   const answer = shallowRef<{ url: string; value: T } | null>(null)
@@ -47,10 +55,20 @@ export function useResource<T>(url: MaybeRefOrGetter<string | null>, { keep = tr
     },
     { immediate: true },
   )
-  const timer = setInterval(() => void reload(), isCloud.value ? CLOUD_REFRESH_MS : REFRESH_MS)
+  const cloud = isCloud.value
+  const hidden = () => cloud && document.visibilityState === 'hidden'
+  const timer = setInterval(() => {
+    if (!hidden()) void reload()
+  }, cloud ? CLOUD_REFRESH_MS : REFRESH_MS)
+  const onVisible = () => {
+    if (!hidden()) void reload()
+  }
+  if (cloud) document.addEventListener('visibilitychange', onVisible)
+  watch(requested, () => void reload())
   onScopeDispose(() => {
     latest++
     clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisible)
   })
 
   const data = computed(() => {

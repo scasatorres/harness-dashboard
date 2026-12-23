@@ -94,7 +94,7 @@ describe('access to the deployed copy', () => {
     signedIn = true
     const { app } = await open()
     filters.project = 'demo'
-    await app.get('button.link').trigger('click')
+    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
     await settle()
     expect(app.text()).toContain('Has cerrado la sesión.')
     expect(app.text()).not.toContain('sincronización')
@@ -114,7 +114,7 @@ describe('access to the deployed copy', () => {
     signedIn = true
     answer = (method) => (method === 'DELETE' ? json({}, 500) : undefined)
     const { app } = await open()
-    await app.get('button.link').trigger('click')
+    await app.findAll('button.link').find((b) => b.text() === 'Cerrar sesión')!.trigger('click')
     await settle()
     expect(app.text()).toContain('No se ha podido cerrar la sesión.')
     expect(app.find('nav').exists()).toBe(true)

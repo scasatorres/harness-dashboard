@@ -197,7 +197,7 @@ abbr{text-decoration:none}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 /* Sync note and sign out share one row. */
 .session{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:.5rem}
-.session p{margin:0}.session .link{margin-left:auto;white-space:nowrap}
+.session p{margin:0}.session .actions{margin-left:auto;display:flex;white-space:nowrap}
 .link[aria-disabled=true]{color:var(--muted);cursor:default}
 .steps{padding-left:1.25rem;max-width:72ch}.steps li{margin:.75rem 0}
 .steps pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.75rem 1rem;margin:.5rem 0}

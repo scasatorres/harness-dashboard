@@ -46,7 +46,7 @@ describe('service', () => {
   it('writes an agent that sends every minute, without the token', async () => {
     await installService(options({ HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN }))
     const plist = await readFile(plistPath(), 'utf8')
-    expect(plist).toContain('<key>StartInterval</key><integer>60</integer>')
+    expect(plist).toContain('<key>StartInterval</key><integer>900</integer>')
     expect(plist).toContain('<string>https://panel.example.com/?a=1&amp;b=2</string>')
     expect(plist).toContain('sync-cli.ts</string>')
     expect(plist).not.toContain(TOKEN)
