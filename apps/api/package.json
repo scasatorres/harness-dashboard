@@ -1,0 +1,11 @@
+{
+  "name": "@harness-dashboard/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@harness-dashboard/collector": "*",
+    "@harness-dashboard/shared": "*",
+    "express": "^5.3.0"
+  }
+}

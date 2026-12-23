@@ -1,0 +1,463 @@
+import { bucketCost } from './pricing'
+import { UNATTRIBUTED, unattributed, type Unattributed } from './unattributed'
+import type {
+  AgentRow,
+  AgentsResponse,
+  Amount,
+  Catalog,
+  ChosenSkillRow,
+  DayRow,
+  Filters,
+  ModelRow,
+  OverviewResponse,
+  PullRequest,
+  ResponseContext,
+  SessionAgentRow,
+  SessionDetailResponse,
+  SessionListRow,
+  SessionRow,
+  SessionSummary,
+  SessionsResponse,
+  SkillRow,
+  SkillStatus,
+  SkillsResponse,
+  UnpricedModel,
+  UsageBucket,
+} from './types'
+
+export const MAIN_AGENT = 'main'
+export const TEST_PROJECT = 'Pruebas'
+export const REVIEW_WINDOW_DAYS = 30
+
+export function localDay(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+}
+
+function addDays(day: string, delta: number): string {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number]
+  return localDay(new Date(y, m - 1, d + delta, 12))
+}
+
+/** First day included in a period, or "" for all time. */
+export function periodStart(period: Filters['period'], now: Date): string {
+  if (period === 'all') return ''
+  return addDays(localDay(now), period === '7d' ? -6 : -29)
+}
+
+const parts = (s: SessionSummary) => Object.entries(s.parts)
+
+const extraOf = (session: SessionSummary) => unattributed(session, localDay)
+
+function activeDays(session: SessionSummary): string[] {
+  const days = parts(session).flatMap(([, p]) => [...p.usage.map((u) => u.day), ...p.skills.map((k) => k.day)])
+  const extra = extraOf(session)
+  if (extra) days.push(extra.day)
+  return days
+}
+
+const activeSince = (session: SessionSummary, start: string) => activeDays(session).some((d) => d >= start)
+
+export function firstDay(sessions: SessionSummary[]): string | null {
+  let first: string | null = null
+  for (const s of sessions) for (const d of activeDays(s)) if (!first || d < first) first = d
+  return first
+}
+
+export const realSessions = (sessions: SessionSummary[]) => sessions.filter((s) => !s.isTest)
+
+export function daysOfData(sessions: SessionSummary[], now: Date): number {
+  const first = firstDay(sessions)
+  if (!first) return 0
+  return Math.round((Date.parse(localDay(now)) - Date.parse(first)) / 86_400_000) + 1
+}
+
+class Total {
+  tokens = { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 }
+  cost = 0
+  pricedTokens = 0
+  unpricedTokens = 0
+  private hasExtra = false
+
+  add(bucket: UsageBucket): this {
+    const count = bucket.input + bucket.cacheWrite5m + bucket.cacheWrite1h + bucket.cacheRead + bucket.output
+    this.tokens.input += bucket.input
+    this.tokens.cacheWrite5m += bucket.cacheWrite5m
+    this.tokens.cacheWrite1h += bucket.cacheWrite1h
+    this.tokens.cacheRead += bucket.cacheRead
+    this.tokens.output += bucket.output
+    const cost = bucketCost(bucket)
+    if (cost === null) this.unpricedTokens += count
+    else {
+      this.cost += cost
+      this.pricedTokens += count
+    }
+    return this
+  }
+
+  addUnattributed(extra: Unattributed): this {
+    let count = 0
+    for (const kind of ['input', 'cacheWrite5m', 'cacheWrite1h', 'cacheRead', 'output'] as const) {
+      this.tokens[kind] += extra.tokens[kind]
+      count += extra.tokens[kind]
+    }
+    this.cost += extra.costUsd
+    this.pricedTokens += count
+    // A cost without tokens is still a known cost.
+    this.hasExtra = true
+    return this
+  }
+
+  get costUsd(): number | null {
+    return this.pricedTokens === 0 && this.unpricedTokens > 0 && !this.hasExtra ? null : this.cost
+  }
+
+  amount(): Amount {
+    return {
+      tokens: { ...this.tokens },
+      totalTokens: this.pricedTokens + this.unpricedTokens,
+      costUsd: this.costUsd,
+      unpricedTokens: this.unpricedTokens,
+    }
+  }
+
+  share(of: Total): number | null {
+    if (this.costUsd === null || of.cost === 0) return null
+    return (this.cost / of.cost) * 100
+  }
+}
+
+function totalOf(buckets: UsageBucket[], extras: Unattributed[] = []): Total {
+  const total = new Total()
+  for (const b of buckets) total.add(b)
+  for (const e of extras) total.addUnattributed(e)
+  return total
+}
+
+function group<T>(map: Map<string, T>, key: string, create: () => T): T {
+  let value = map.get(key)
+  if (value === undefined) map.set(key, (value = create()))
+  return value
+}
+
+const byCost = (a: Amount, b: Amount) => (b.costUsd ?? -1) - (a.costUsd ?? -1) || b.totalTokens - a.totalTokens
+
+interface Selection {
+  sessions: SessionSummary[]
+  start: string
+  context: ResponseContext
+  buckets: (s: SessionSummary) => UsageBucket[]
+  extras: (sessions: SessionSummary[]) => Unattributed[]
+}
+
+function select(all: SessionSummary[], filters: Filters, now: Date): Selection {
+  const start = periodStart(filters.period, now)
+  const buckets = (s: SessionSummary) => parts(s).flatMap(([, p]) => p.usage.filter((u) => u.day >= start))
+  const extras = (list: SessionSummary[]) =>
+    list.flatMap((s) => {
+      const extra = extraOf(s)
+      return extra && extra.day >= start ? [extra] : []
+    })
+  const inPeriod = all.filter((s) => activeSince(s, start))
+  const tests = inPeriod.filter((s) => s.isTest)
+  const testCost = totalOf(tests.flatMap(buckets), extras(tests)).cost
+  const allCost = totalOf(inPeriod.flatMap(buckets), extras(inPeriod)).cost
+  const sessions = inPeriod.filter(
+    (s) => (filters.includeTests || !s.isTest) && (!filters.project || s.project === filters.project),
+  )
+  let lines = 0
+  let damaged = 0
+  for (const s of sessions) {
+    const skipped = parts(s).reduce((n, [, p]) => n + p.skippedLines, 0)
+    lines += skipped
+    if (skipped > 0) damaged++
+  }
+  return {
+    sessions,
+    start,
+    buckets,
+    extras,
+    context: {
+      filters,
+      tests: {
+        included: filters.includeTests,
+        sessions: tests.length,
+        costUsd: testCost,
+        sharePercentage: allCost === 0 ? 0 : (testCost / allCost) * 100,
+      },
+      skipped: { lines, sessions: damaged },
+      daysOfData: daysOfData(realSessions(all), now),
+    },
+  }
+}
+
+function unpricedModels(buckets: UsageBucket[]): UnpricedModel[] {
+  const models = new Map<string, Total>()
+  for (const b of buckets) if (bucketCost(b) === null) group(models, b.model, () => new Total()).add(b)
+  return [...models].map(([model, t]) => ({ model, tokens: t.unpricedTokens }))
+}
+
+function agentRows(selection: Selection): AgentRow[] {
+  const agents = new Map<string, { total: Total; launches: number; models: Set<string> }>()
+  const overall = new Total()
+  for (const session of selection.sessions) {
+    for (const [key, part] of parts(session)) {
+      const buckets = part.usage.filter((u) => u.day >= selection.start)
+      if (buckets.length === 0) continue
+      const agent = group(agents, part.agent, () => ({ total: new Total(), launches: 0, models: new Set<string>() }))
+      if (key !== 'main') agent.launches++
+      for (const b of buckets) {
+        agent.total.add(b)
+        agent.models.add(b.model)
+        overall.add(b)
+      }
+    }
+  }
+  const extras = selection.extras(selection.sessions)
+  const rest = totalOf([], extras)
+  for (const e of extras) overall.addUnattributed(e)
+  const rows: AgentRow[] = [...agents].map(([name, a]) => ({
+    agent: name,
+    isMain: name === MAIN_AGENT,
+    isUnattributed: false,
+    launches: name === MAIN_AGENT ? null : a.launches,
+    models: [...a.models].sort(),
+    sharePercentage: a.total.share(overall),
+    ...a.total.amount(),
+  }))
+  if (extras.length > 0) {
+    rows.push({
+      agent: UNATTRIBUTED,
+      isMain: false,
+      isUnattributed: true,
+      launches: null,
+      models: [],
+      sharePercentage: rest.share(overall),
+      ...rest.amount(),
+    })
+  }
+  return rows.sort(byCost)
+}
+
+export function buildOverview(all: SessionSummary[], filters: Filters, now = new Date()): OverviewResponse {
+  const selection = select(all, filters, now)
+  const buckets = selection.sessions.flatMap(selection.buckets)
+  const extras = selection.extras(selection.sessions)
+  const total = totalOf(buckets, extras)
+
+  const models = new Map<string, Total>()
+  const days = new Map<string, DayRow>()
+  const today = localDay(now)
+  const first = selection.start || (firstDay(selection.sessions) ?? today)
+  const emptyDay = (day: string): DayRow => ({ day, costUsd: 0, byModel: {}, unattributedUsd: 0 })
+  if (selection.sessions.length > 0) {
+    for (let d = first; d <= today; d = addDays(d, 1)) days.set(d, emptyDay(d))
+  }
+  for (const b of buckets) {
+    group(models, b.model, () => new Total()).add(b)
+    const cost = bucketCost(b)
+    if (cost === null) continue
+    const row = group(days, b.day, () => emptyDay(b.day))
+    row.costUsd += cost
+    row.byModel[b.model] = (row.byModel[b.model] ?? 0) + cost
+  }
+  for (const e of extras) {
+    const row = group(days, e.day, () => emptyDay(e.day))
+    row.costUsd += e.costUsd
+    row.unattributedUsd += e.costUsd
+  }
+  const modelRows: ModelRow[] = [...models].map(([model, t]) => ({
+    model,
+    isUnattributed: false,
+    sharePercentage: t.share(total),
+    ...t.amount(),
+  }))
+  if (extras.length > 0) {
+    const rest = totalOf([], extras)
+    modelRows.push({ model: UNATTRIBUTED, isUnattributed: true, sharePercentage: rest.share(total), ...rest.amount() })
+  }
+  modelRows.sort(byCost)
+
+  return {
+    ...selection.context,
+    total: total.amount(),
+    unpricedModels: unpricedModels(buckets),
+    daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
+    agents: agentRows(selection),
+    models: modelRows,
+  }
+}
+
+export function buildAgents(all: SessionSummary[], filters: Filters, now = new Date()): AgentsResponse {
+  const selection = select(all, filters, now)
+  const buckets = selection.sessions.flatMap(selection.buckets)
+  const agents = agentRows(selection)
+  return {
+    ...selection.context,
+    total: { ...totalOf(buckets, selection.extras(selection.sessions)).amount(), launches: agents.reduce((n, a) => n + (a.launches ?? 0), 0) },
+    unpricedModels: unpricedModels(buckets),
+    agents,
+  }
+}
+
+interface SkillCount {
+  uses: number
+  sessions: Set<string>
+}
+
+function countSkills(sessions: SessionSummary[], start: string): Map<string, SkillCount> {
+  const counts = new Map<string, SkillCount>()
+  for (const s of sessions) {
+    for (const [, p] of parts(s)) {
+      for (const k of p.skills) {
+        if (k.day < start) continue
+        const count = group(counts, k.name, () => ({ uses: 0, sessions: new Set<string>() }))
+        count.uses += k.uses
+        count.sessions.add(s.id)
+      }
+    }
+  }
+  return counts
+}
+
+export function buildSkills(
+  all: SessionSummary[],
+  catalog: Catalog,
+  mandatory: string[],
+  filters: Filters,
+  now = new Date(),
+): SkillsResponse {
+  const selection = select(all, filters, now)
+  const inPeriod = countSkills(selection.sessions, selection.start)
+  // Status looks at every project, whatever the filters say, and never at tests.
+  const real = realSessions(all)
+  const recent = countSkills(real, periodStart('30d', now))
+  const lastUsed = new Map<string, string>()
+  for (const s of filters.includeTests ? all : real) {
+    for (const [, p] of parts(s)) {
+      for (const k of p.skills) if (k.day > (lastUsed.get(k.name) ?? '')) lastUsed.set(k.name, k.day)
+    }
+  }
+  const installed = new Set(catalog.skills)
+  const days = selection.context.daysOfData
+
+  const row = (name: string): SkillRow => ({
+    name,
+    installed: installed.has(name),
+    uses: inPeriod.get(name)?.uses ?? 0,
+    sessions: inPeriod.get(name)?.sessions.size ?? 0,
+    lastUsed: lastUsed.get(name) ?? null,
+    preloadedBy: catalog.preloadedBy[name] ?? [],
+  })
+  const status = (r: SkillRow): SkillStatus => {
+    if (!r.installed) return 'not-installed'
+    if (recent.has(r.name)) return 'used'
+    if (r.preloadedBy.length > 0) return 'unknown'
+    return days < REVIEW_WINDOW_DAYS ? 'insufficient' : 'candidate'
+  }
+
+  const names = [...new Set([...installed, ...lastUsed.keys()])]
+  const chosen: ChosenSkillRow[] = names
+    .filter((n) => !mandatory.includes(n))
+    .map((n) => ({ ...row(n), status: status(row(n)) }))
+    .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name))
+
+  return {
+    ...selection.context,
+    totalSessions: selection.sessions.length,
+    reviewWindowDays: REVIEW_WINDOW_DAYS,
+    chosen,
+    mandatory: mandatory.map(row),
+  }
+}
+
+export function sessionRow(session: SessionSummary): SessionRow {
+  const list = parts(session).map(([, p]) => p)
+  const startedAt = list.flatMap((p) => p.firstAt ?? []).sort()[0] ?? null
+  const endedAt = list.flatMap((p) => p.lastAt ?? []).sort().at(-1) ?? null
+  const main = session.parts.main
+  const prs = new Map<string, PullRequest>()
+  for (const p of list) for (const pr of p.prs) prs.set(pr.url, pr)
+  const extra = extraOf(session)
+  return {
+    id: session.id,
+    title: main?.customTitle ?? main?.aiTitle ?? null,
+    project: session.project,
+    isTest: session.isTest,
+    startedAt,
+    endedAt,
+    durationSeconds: startedAt && endedAt ? Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000) : 0,
+    prs: [...prs.values()].sort((a, b) => a.number - b.number),
+    unattributedUsd: extra?.costUsd ?? 0,
+    ...totalOf(
+      list.flatMap((p) => p.usage),
+      extra ? [extra] : [],
+    ).amount(),
+  }
+}
+
+export function buildSessions(all: SessionSummary[], filters: Filters, now = new Date()): SessionsResponse {
+  const selection = select(all, filters, now)
+  const rows: SessionListRow[] = selection.sessions.map((s) => ({
+    ...sessionRow(s),
+    periodCostUsd: totalOf(selection.buckets(s), selection.extras([s])).costUsd,
+    periodFirstDay: activeDays(s).filter((d) => d >= selection.start).sort()[0]!,
+  }))
+  return {
+    ...selection.context,
+    sessions: rows.sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '')),
+  }
+}
+
+export function buildSessionDetail(
+  session: SessionSummary,
+  mandatory: string[],
+): Omit<SessionDetailResponse, 'reports' | 'vaultAvailable'> {
+  const rows = new Map<string, { agent: string; model: string; total: Total }>()
+  const overall = new Total()
+  for (const [, part] of parts(session)) {
+    for (const b of part.usage) {
+      const row = group(rows, `${part.agent}\n${b.model}`, () => ({
+        agent: part.agent,
+        model: b.model,
+        total: new Total(),
+      }))
+      row.total.add(b)
+      overall.add(b)
+    }
+  }
+  const extra = extraOf(session)
+  if (extra) overall.addUnattributed(extra)
+  const agents: SessionAgentRow[] = [...rows.values()].map((r) => ({
+    agent: r.agent,
+    isMain: r.agent === MAIN_AGENT,
+    isUnattributed: false,
+    model: r.model,
+    sharePercentage: r.total.share(overall),
+    ...r.total.amount(),
+  }))
+  if (extra) {
+    const rest = totalOf([], [extra])
+    agents.push({
+      agent: UNATTRIBUTED,
+      isMain: false,
+      isUnattributed: true,
+      model: null,
+      sharePercentage: rest.share(overall),
+      ...rest.amount(),
+    })
+  }
+  agents.sort(byCost)
+  return {
+    ...sessionRow(session),
+    agents,
+    skills: [...countSkills([session], '')]
+      .map(([name, c]) => ({ name, uses: c.uses, mandatory: mandatory.includes(name) }))
+      .sort((a, b) => Number(a.mandatory) - Number(b.mandatory) || b.uses - a.uses),
+    unpricedModels: unpricedModels(parts(session).flatMap(([, p]) => p.usage)),
+    skippedLines: parts(session).reduce((n, [, p]) => n + p.skippedLines, 0),
+  }
+}
+
+/** Sessions without any usage or skill carry no information and are left out. */
+export const hasActivity = (session: SessionSummary) => activeDays(session).length > 0

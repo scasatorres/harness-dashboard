@@ -1,0 +1,123 @@
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import express, { type ErrorRequestHandler, type Request } from 'express'
+import {
+  PRICES_DATE,
+  TEST_PROJECT,
+  buildAgents,
+  buildOverview,
+  buildQuota,
+  buildSessionDetail,
+  buildSessions,
+  buildSkills,
+  daysOfData,
+  firstDay,
+  realSessions,
+  type Filters,
+  type MetaResponse,
+  type Period,
+  type SessionDetailResponse,
+} from '@harness-dashboard/shared'
+import { findReports, vaultAvailable } from './reports'
+import type { SummaryStore } from './store'
+
+export interface AppOptions {
+  store: SummaryStore
+  vaultDir: string | null
+  mandatorySkills: string[]
+  webDir?: string
+  collectedAt?: () => string | null
+}
+
+const PERIODS: Period[] = ['7d', '30d', 'all']
+
+function filtersOf(req: Request): Filters {
+  const { period, project, includeTests } = req.query
+  return {
+    period: PERIODS.find((p) => p === period) ?? '7d',
+    project: typeof project === 'string' && project ? project : null,
+    includeTests: includeTests === '1' || includeTests === 'true',
+  }
+}
+
+export function createApp(options: AppOptions) {
+  const { store, vaultDir, mandatorySkills } = options
+  const app = express()
+  app.disable('x-powered-by')
+
+  // Only answer requests addressed to this machine, against DNS rebinding.
+  app.use((req, res, next) => {
+    const port = req.socket.localPort
+    if (req.headers.host !== `127.0.0.1:${port}` && req.headers.host !== `localhost:${port}`) {
+      res.status(403).json({ error: 'forbidden-host' })
+      return
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    next()
+  })
+
+  app.get('/api/meta', async (_req, res) => {
+    const sessions = await store.list()
+    const real = realSessions(sessions)
+    const projects = new Set(sessions.filter((s) => !s.isTest).map((s) => s.project))
+    projects.delete(TEST_PROJECT)
+    const body: MetaResponse = {
+      projects: [...projects].sort((a, b) => a.localeCompare(b)),
+      sessionCount: sessions.length,
+      firstDay: firstDay(real),
+      daysOfData: daysOfData(real, new Date()),
+      vaultAvailable: await vaultAvailable(vaultDir),
+      hasQuotaReadings: (await store.quota()).length > 0,
+      collectedAt: options.collectedAt?.() ?? null,
+      pricesDate: PRICES_DATE,
+    }
+    res.json(body)
+  })
+  app.get('/api/quota', async (_req, res) => {
+    res.json(buildQuota(await store.quota()))
+  })
+  app.get('/api/overview', async (req, res) => {
+    res.json(buildOverview(await store.list(), filtersOf(req)))
+  })
+  app.get('/api/agents', async (req, res) => {
+    res.json(buildAgents(await store.list(), filtersOf(req)))
+  })
+  app.get('/api/skills', async (req, res) => {
+    res.json(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filtersOf(req)))
+  })
+  app.get('/api/sessions', async (req, res) => {
+    res.json(buildSessions(await store.list(), filtersOf(req)))
+  })
+  app.get('/api/sessions/:id', async (req, res) => {
+    const session = await store.get(String(req.params.id))
+    if (!session) {
+      res.status(404).json({ error: 'not-found' })
+      return
+    }
+    const body: SessionDetailResponse = {
+      ...buildSessionDetail(session, mandatorySkills),
+      vaultAvailable: await vaultAvailable(vaultDir),
+      reports: await findReports(vaultDir, session.id),
+    }
+    res.json(body)
+  })
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'not-found' })
+  })
+
+  const webDir = options.webDir ? resolve(options.webDir) : null
+  if (webDir && existsSync(join(webDir, 'index.html'))) {
+    app.use(express.static(webDir))
+    // Client-side routes of the single page app.
+    app.get('/{*path}', (_req, res) => {
+      res.sendFile('index.html', { root: webDir })
+    })
+  }
+
+  const onError: ErrorRequestHandler = (error, _req, res, _next) => {
+    console.error(error)
+    res.status(500).json({ error: 'internal' })
+  }
+  app.use(onError)
+  return app
+}
