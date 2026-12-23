@@ -2,22 +2,22 @@
 import { type OverviewResponse, type QuotaResponse } from '@harness-dashboard/shared'
 import { computed } from 'vue'
 import ContextNotes from '../components/ContextNotes.vue'
-import CostNote from '../components/CostNote.vue'
 import DailyChart from '../components/DailyChart.vue'
 import EmptyFiltered from '../components/EmptyFiltered.vue'
 import FilterBar from '../components/FilterBar.vue'
+import KeyFigures from '../components/KeyFigures.vue'
 import ModelTag from '../components/ModelTag.vue'
 import NoData from '../components/NoData.vue'
 import QuotaPanel from '../components/QuotaPanel.vue'
 import RankList from '../components/RankList.vue'
 import ScreenState from '../components/ScreenState.vue'
 import UnattributedNote from '../components/UnattributedNote.vue'
-import { PERIOD_PHRASE, filters, withCurrentFilters } from '../composables/filters'
+import { filters, withCurrentFilters } from '../composables/filters'
 import { useMeta } from '../composables/meta'
 import { useResource } from '../composables/useResource'
 import { agentRank } from '../lib/agents'
 import { withFilters } from '../lib/api'
-import { formatTokens, formatUsd } from '../lib/format'
+import { formatTokens } from '../lib/format'
 import { familyOf, modelName } from '../lib/models'
 
 const meta = useMeta()
@@ -60,13 +60,7 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
     <ContextNotes :context="data" />
     <EmptyFiltered v-if="data.agents.length === 0 && !nothingAssigned" :context="data" />
     <template v-else>
-      <section aria-labelledby="daily-title">
-        <div class="sh">
-          <h2 id="daily-title">Coste equivalente por día</h2>
-          <p class="total">
-            <span class="big2">{{ formatUsd(data.total.costUsd) }}</span> {{ PERIOD_PHRASE[data.filters.period] }}
-          </p>
-        </div>
+      <KeyFigures :overview="data">
         <p v-if="data.unpricedModels.length" class="notice">
           El total no incluye
           <template v-for="(item, i) in data.unpricedModels" :key="item.model">
@@ -79,10 +73,16 @@ const unpricedRows = computed(() => (data.value?.models ?? []).filter((m) => m.c
           Solo hay {{ data.daysOfData }} {{ data.daysOfData === 1 ? 'día' : 'días' }} de datos: «30 días» y «Todo»
           muestran lo mismo.
         </p>
-        <UnattributedNote :usd="data.unattributedUsd"> El gráfico y su tabla muestran solo lo asignado.</UnattributedNote>
+        <UnattributedNote :usd="data.unattributedUsd" />
+      </KeyFigures>
+
+      <section aria-labelledby="daily-title">
+        <div class="sh">
+          <h2 id="daily-title">Coste equivalente por día</h2>
+        </div>
         <p v-if="nothingAssigned" class="empty small">Nada de este periodo está asignado: no hay barras que dibujar.</p>
         <DailyChart v-else :days="data.daily" />
-        <CostNote />
+        <p v-if="data.unattributedUsd > 0" class="note">El gráfico y su tabla muestran solo lo asignado.</p>
       </section>
 
       <div class="two">

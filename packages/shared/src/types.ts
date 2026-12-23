@@ -191,8 +191,49 @@ export interface DayRow {
   unattributedUsd: number
 }
 
+/** Of the filtered period, today included. */
+export interface KeyFigures {
+  /** Sessions with activity. */
+  sessions: number
+  /** `total.costUsd` shared among `sessions`; null if either is missing. */
+  costPerSessionUsd: number | null
+  /** Share of the input read from cache; null without input. */
+  cacheUsePercentage: number | null
+}
+
+/** Local days, both included. */
+export interface DayRange {
+  from: string
+  to: string
+}
+
+export interface Change {
+  current: number
+  previous: number
+  changePercentage: number
+}
+
+export type NoCostChange = 'previous-free' | 'previous-unpriced' | 'previous-partly-unpriced' | 'current-unpriced'
+
+/** The closed days of the period (up to yesterday) against as many before them. */
+export type Comparison =
+  /** «Todo» has nothing before it. */
+  | { status: 'all' }
+  /** The collected data does not reach the start of the previous days. */
+  | { status: 'short'; neededDays: number; availableDays: number }
+  | {
+      status: 'ready'
+      days: number
+      current: DayRange
+      previous: DayRange
+      cost: Change | { reason: NoCostChange }
+      sessions: Change | { reason: 'previous-empty' }
+    }
+
 export interface OverviewResponse extends ResponseContext {
   total: Amount
+  figures: KeyFigures
+  comparison: Comparison
   unpricedModels: UnpricedModel[]
   daily: DayRow[]
   agents: AgentRow[]

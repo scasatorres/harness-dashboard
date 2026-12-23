@@ -50,6 +50,122 @@
     font: 500 2rem var(--serif);
     color: var(--ink);
   }
+  /* Key figures: an open strip between two rules, not cards. */
+  .keys {
+    margin: 2rem 0 3rem;
+    border-top: 2px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+  .keys dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin: 0;
+  }
+  /* The notices have no line of their own: the columns close against this one. */
+  .keys dl:has(+ :not(.keys-note)) {
+    border-bottom: 1px solid var(--line);
+  }
+  .keys dl > div {
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .keys .wide {
+    grid-column: 1 / -1;
+  }
+  .keys dl > div:nth-child(3) {
+    padding-right: .75rem;
+    border-bottom: 0;
+  }
+  .keys dl > div:nth-child(4) {
+    padding-left: .75rem;
+    border-left: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .keys dt {
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .keys dd {
+    margin: 0;
+  }
+  .keys .v {
+    font: 500 2rem/1.25 var(--serif);
+  }
+  .keys .first .v {
+    font-size: 2.75rem;
+  }
+  .keys .v span {
+    font: .875rem var(--sans);
+    color: var(--muted);
+  }
+  .keys .delta {
+    display: flex;
+    gap: .4rem;
+    align-items: flex-start;
+    margin-top: .35rem;
+    font-size: .875rem;
+  }
+  .delta svg.i {
+    width: 1rem;
+    height: 1rem;
+    margin-top: .15rem;
+  }
+  .delta span span {
+    display: block;
+    color: var(--muted);
+  }
+  .keys .why,.keys .sub2 {
+    margin-top: .35rem;
+    font-size: .875rem;
+    color: var(--muted);
+  }
+  .keys-note {
+    font-size: .875rem;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+    padding: .75rem 0;
+    margin: 0;
+    max-width: none;
+  }
+  .keys-note + .keys-note {
+    border-top: 0;
+    padding-top: 0;
+  }
+  @media (min-width:760px) {
+    .keys dl {
+      grid-template-columns: 1.45fr 1.25fr 1fr 1fr;
+    }
+    .keys .wide {
+      grid-column: auto;
+    }
+    .keys dl > div,.keys dl > div:nth-child(3),.keys dl > div:nth-child(4) {
+      border-bottom: 0;
+      padding: 1.25rem;
+      border-left: 1px solid var(--line);
+    }
+    .keys dl > div:first-child {
+      border-left: 0;
+      padding-left: 0;
+    }
+    .keys .v {
+      line-height: 3.5rem;
+    }
+  }
+  /* Four columns of large amounts only fit with smaller figures below the wider cut. */
+  @media (min-width:760px) and (max-width:999px) {
+    .keys dl > div,.keys dl > div:nth-child(3),.keys dl > div:nth-child(4) {
+      padding: 1.25rem .75rem;
+    }
+    .keys dl > div:first-child {
+      padding-left: 0;
+    }
+    .keys .v {
+      font-size: 1.5rem;
+    }
+    .keys .first .v {
+      font-size: 2rem;
+    }
+  }
   .total {
     color: var(--muted);
   }

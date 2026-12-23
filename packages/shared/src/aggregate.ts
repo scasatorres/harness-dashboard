@@ -5,10 +5,15 @@ import type {
   AgentsResponse,
   Amount,
   Catalog,
+  Change,
   ChosenSkillRow,
+  Comparison,
+  DayRange,
   DayRow,
   Filters,
+  KeyFigures,
   ModelRow,
+  NoCostChange,
   OverviewResponse,
   PullRequest,
   ResponseContext,
@@ -71,7 +76,12 @@ function activeDays(session: UsageSummary): string[] {
   return days
 }
 
-const activeSince = (session: UsageSummary, start: string) => activeDays(session).some((d) => d >= start)
+/** Days are compared as text, so these bounds take in any of them. */
+const ANY_DAY: DayRange = { from: '', to: '9999-99-99' }
+
+const within = (day: string, { from, to }: DayRange) => day >= from && day <= to
+
+const activeIn = (session: UsageSummary, range: DayRange) => activeDays(session).some((d) => within(d, range))
 
 export function firstDay(sessions: UsageSummary[]): string | null {
   let first: string | null = null
@@ -166,15 +176,21 @@ interface Selection {
   extras: (sessions: UsageSummary[]) => Unattributed[]
 }
 
-function select(all: UsageSummary[], filters: Filters, now: Date): Selection {
-  const start = periodStart(filters.period, now)
-  const buckets = (s: UsageSummary) => parts(s).flatMap(([, p]) => p.usage.filter((u) => u.day >= start))
+/** `range` is the filtered period up to today unless another one is asked for. */
+function select(
+  all: UsageSummary[],
+  filters: Filters,
+  now: Date,
+  range: DayRange = { ...ANY_DAY, from: periodStart(filters.period, now) },
+): Selection {
+  const start = range.from
+  const buckets = (s: UsageSummary) => parts(s).flatMap(([, p]) => p.usage.filter((u) => within(u.day, range)))
   const extras = (list: UsageSummary[]) =>
     list.flatMap((s) => {
       const extra = extraOf(s)
-      return extra && extra.day >= start ? [extra] : []
+      return extra && within(extra.day, range) ? [extra] : []
     })
-  const inPeriod = all.filter((s) => activeSince(s, start))
+  const inPeriod = all.filter((s) => activeIn(s, range))
   const tests = inPeriod.filter((s) => s.isTest)
   const testCost = totalOf(tests.flatMap(buckets), extras(tests)).cost
   const allCost = totalOf(inPeriod.flatMap(buckets), extras(inPeriod)).cost
@@ -261,6 +277,62 @@ function agentRows(selection: Selection): AgentRow[] {
     .sort(byCost)
 }
 
+function keyFigures(total: Total, sessions: number): KeyFigures {
+  const { input, cacheWrite5m, cacheWrite1h, cacheRead } = total.tokens
+  const read = input + cacheWrite5m + cacheWrite1h + cacheRead
+  return {
+    sessions,
+    costPerSessionUsd: total.costUsd === null || sessions === 0 ? null : total.costUsd / sessions,
+    cacheUsePercentage: read === 0 ? null : (cacheRead / read) * 100,
+  }
+}
+
+const change = (current: number, previous: number): Change => ({
+  current,
+  previous,
+  changePercentage: ((current - previous) / previous) * 100,
+})
+
+/** Today is still open, so both sides end on a day that is over. */
+function compare(all: UsageSummary[], filters: Filters, now: Date): Comparison {
+  const { period } = filters
+  if (period === 'all') return { status: 'all' }
+  /** As many days as the period, ending on `to`. */
+  const endingOn = (to: string): DayRange => ({ from: periodStart(period, new Date(`${to}T12:00:00`)), to })
+  const current = endingOn(addDays(localDay(now), -1))
+  const previous = endingOn(addDays(current.from, -1))
+  const days = period === '7d' ? 7 : 30
+  const first = firstDay(realSessions(all))
+  if (!first || first > previous.from) {
+    const availableDays = Math.max(0, daysOfData(realSessions(all), now) - 1)
+    return { status: 'short', neededDays: days * 2, availableDays }
+  }
+
+  const figuresOf = (range: DayRange) => {
+    const selection = select(all, filters, now, range)
+    const total = totalOf(selection.sessions.flatMap(selection.buckets), selection.extras(selection.sessions))
+    return { sessions: selection.sessions.length, total }
+  }
+  const latest = figuresOf(current)
+  const before = figuresOf(previous)
+
+  const cost = (): Change | { reason: NoCostChange } => {
+    if (before.total.costUsd === null) return { reason: 'previous-unpriced' }
+    if (before.total.unpricedTokens > 0) return { reason: 'previous-partly-unpriced' }
+    if (latest.total.unpricedTokens > 0) return { reason: 'current-unpriced' }
+    if (before.total.cost === 0) return { reason: 'previous-free' }
+    return change(latest.total.cost, before.total.cost)
+  }
+  return {
+    status: 'ready',
+    days,
+    current,
+    previous,
+    cost: cost(),
+    sessions: before.sessions === 0 ? { reason: 'previous-empty' } : change(latest.sessions, before.sessions),
+  }
+}
+
 export function buildOverview(all: UsageSummary[], filters: Filters, now = new Date()): OverviewResponse {
   const selection = select(all, filters, now)
   const buckets = selection.sessions.flatMap(selection.buckets)
@@ -308,6 +380,8 @@ export function buildOverview(all: UsageSummary[], filters: Filters, now = new D
   return {
     ...selection.context,
     total: total.amount(),
+    figures: keyFigures(total, selection.sessions.length),
+    comparison: compare(all, filters, now),
     unpricedModels: unpricedModels(buckets),
     daily: [...days]
       .sort(([a], [b]) => a.localeCompare(b))

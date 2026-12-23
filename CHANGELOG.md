@@ -2,6 +2,26 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.10.0 - 2026-12-24
+
+### Novedades
+
+- Resumen empieza con cuatro cifras clave: coste equivalente, sesiones con actividad, coste medio por sesión y uso de caché.
+- El coste y las sesiones se comparan con los 7 o 30 días anteriores, contando solo días cerrados (hasta ayer). Si no se puede comparar, se dice por qué.
+- En la nube, si el último envío es anterior a ayer, un aviso dice que esos días pueden faltar en la comparación.
+
+### Cambios
+
+- El total del periodo pasa de encima del gráfico diario a la franja de cifras clave, igual que los avisos que lo acompañan.
+
+### Correcciones
+
+- Cambiar un filtro mientras se cargaba una pantalla por primera vez ya no anula el cambio de pantalla.
+
+### Qué tienes que hacer
+
+- Si usas el panel local, vuelve a arrancarlo con `npm start`. La copia en la nube se publica como siempre.
+
 ## 0.9.0 - 2026-12-24
 
 ### Cambios

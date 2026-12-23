@@ -100,6 +100,12 @@
   .two section {
     margin: 0 0 3rem;
   }
+  /* The strip of key figures already draws its own closing rule. */
+  main > section.keys + section {
+    margin-top: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
   .narrow {
     max-width: 44rem;
   }

@@ -8,6 +8,6 @@ defineProps<{ usd: number; list?: boolean }>()
 <template>
   <p v-if="usd > 0" class="note">
     {{ list ? 'Del coste del periodo' : 'De este total' }}, {{ formatUsd(usd) }} no los asigna Claude Code a ningún
-    agente.<slot />
+    agente.
   </p>
 </template>
