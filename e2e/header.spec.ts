@@ -15,7 +15,7 @@ test.beforeAll(async ({}, info) => {
   cloudUrl = `http://localhost:${port}`
   const up = () => fetch(`${cloudUrl}/api/session`).then(() => true, () => false)
   if (await up()) throw new Error(`port ${port} is in use`)
-  cloud = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/cloud-server.ts', String(port)], {
+  cloud = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/support/cloud-server.ts', String(port)], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: 'ignore',
   })

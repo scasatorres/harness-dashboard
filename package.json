@@ -23,6 +23,9 @@
     "service:uninstall": "tsx packages/collector/src/service-cli.ts uninstall",
     "setup": "tsx packages/collector/src/setup-cli.ts",
     "test": "vitest run",
+    "test:api:unit": "vitest run apps/api/test/unit",
+    "test:api:integration": "vitest run apps/api/test/integration",
+    "test:api:system": "vitest run apps/api/test/system",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit && node apps/web/typecheck.cjs -p apps/web/tsconfig.json --noEmit && tsc -p e2e/tsconfig.json"
   },

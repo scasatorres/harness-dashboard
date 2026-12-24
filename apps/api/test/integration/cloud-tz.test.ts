@@ -1,16 +1,15 @@
-import type { AddressInfo } from 'node:net'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createCloudApp } from '../src/cloud'
-import { pgDatabase } from '../src/data/db'
-import { summary, testDatabase } from './cloud-fixtures'
+import { createCloudApp } from '../../src/cloud'
+import { pgDatabase } from '../../src/data/db'
+import { summary, testDatabase } from '../support/cloud-fixtures'
+import { closeServers, listen, TOKEN } from '../support/app'
 
 // Everything here is invented. The app gets the test database instead of a server.
-vi.mock('../src/data/db', async (original) => {
-  const actual = await original<typeof import('../src/data/db')>()
+vi.mock('../../src/data/db', async (original) => {
+  const actual = await original<typeof import('../../src/data/db')>()
   return { ...actual, pgDatabase: vi.fn(actual.pgDatabase) }
 })
 
-const TOKEN = 'invented-token-'.repeat(4)
 const zone = process.env.TZ
 
 afterEach(() => {
@@ -31,10 +30,8 @@ it('counts days and periods in HARNESS_DASHBOARD_TZ, not in the zone of the proc
     HARNESS_DASHBOARD_TZ: 'Pacific/Kiritimati',
   }
   const { app } = await createCloudApp(env, undefined, (_req, _res, next) => next())
-  const server = app.listen(0, '127.0.0.1')
   try {
-    await new Promise((done) => server.once('listening', done))
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const { url } = await listen(app)
     // The last seven days start on 4 March in UTC and on 5 March there.
     const session = summary('edge')
     for (const part of Object.values(session.parts)) {
@@ -53,7 +50,7 @@ it('counts days and periods in HARNESS_DASHBOARD_TZ, not in the zone of the proc
     expect(await tokens('all')).toBeGreaterThan(0)
     expect(await tokens('7d')).toBe(0)
   } finally {
-    server.close()
+    closeServers()
     await db.end()
   }
 }, 30_000)

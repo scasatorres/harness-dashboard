@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createCloudApp } from '../src/cloud'
+import { createCloudApp } from '../../src/cloud'
 
 // The database URL is not used: an in-process Postgres stands in for it.
-vi.mock('../src/data/db', async (original) => {
-  const real = await original<typeof import('../src/data/db')>()
+vi.mock('../../src/data/db', async (original) => {
+  const real = await original<typeof import('../../src/data/db')>()
   const { PGlite } = await import('@electric-sql/pglite')
   return {
     ...real,

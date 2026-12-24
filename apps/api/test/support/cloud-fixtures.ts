@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { PGlite } from '@electric-sql/pglite'
 import type { UsageSummary } from '@harness-dashboard/shared'
-import { migrate, pgDatabase, type Database } from '../src/data/db'
+import { migrate, pgDatabase, type Database } from '../../src/data/db'
 
 // Everything here is invented.
 
@@ -33,6 +33,12 @@ export async function testDatabase(): Promise<Database> {
   }
   await migrate(db)
   return db
+}
+
+export async function emptyTables(db: Database) {
+  await db.query('DELETE FROM sessions')
+  await db.query('DELETE FROM quota_readings')
+  await db.query('DELETE FROM catalog')
 }
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('sv')

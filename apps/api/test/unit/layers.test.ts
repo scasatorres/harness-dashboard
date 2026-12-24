@@ -2,7 +2,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const src = fileURLToPath(new URL('../src/', import.meta.url))
+const src = fileURLToPath(new URL('../../src/', import.meta.url))
 
 /** Every module a file of the layer names: static, re-exported, side-effect, dynamic or required. */
 async function imports(layer: string) {
