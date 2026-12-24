@@ -7,7 +7,7 @@ import { assistant, jsonl, tempHome, toolUse, user } from '../../../../packages/
 import type { Database } from '../../src/data/db'
 import { fileStore } from '../../src/data/file-store'
 import { createApp } from '../../src/http/app'
-import { parseIngest } from '../../src/services/ingest-payload'
+import { parseIngest } from '../../src/services/ingest-schema'
 import { closeServers, get, listen, serveCloud, TOKEN } from '../support/app'
 import { emptyTables, testDatabase } from '../support/cloud-fixtures'
 import { envFor as env, today, writeSession } from '../support/collector'

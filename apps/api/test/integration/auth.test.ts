@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../../src/http/app'
-import { SESSION_SECONDS, createLogin, type Claims } from '../../src/http/auth'
+import type { Claims } from '../../src/services/google'
+import { SESSION_SECONDS, createLogin } from '../../src/services/session'
 import type { Database } from '../../src/data/db'
 import { pgStore } from '../../src/data/pg-store'
 import { fileStore } from '../../src/data/file-store'
@@ -179,5 +180,49 @@ describe('local panel', () => {
     expect(await response.json()).toEqual({ mode: 'local' })
     expect(response.headers.get('content-security-policy')).toBeNull()
     expect((await signIn(url, 'good')).status).toBe(404)
+  })
+})
+
+describe('what the routes of the deployed app answer besides their data', () => {
+  it('lists the methods of /api/session for OPTIONS, without granting a preflight', async () => {
+    time = NOW
+    const response = await fetch(`${await cloud()}/api/session`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example.com', 'access-control-request-method': 'POST' },
+    })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('allow')).toBe('DELETE, GET, HEAD, POST')
+    expect(response.headers.get('access-control-allow-origin')).toBeNull()
+    expect(await response.text()).toBe('DELETE, GET, HEAD, POST')
+  })
+
+  it('answers OPTIONS of a read route with 404, not with its methods', async () => {
+    time = NOW
+    const url = await cloud()
+    const cookie = cookieOf(await signIn(url, 'good'))
+    const response = await fetch(`${url}/api/meta`, { method: 'OPTIONS', headers: { cookie } })
+    expect(response.status).toBe(404)
+    expect(response.headers.get('allow')).toBeNull()
+    expect(await response.json()).toEqual({ error: 'not-found' })
+  })
+
+  it('checks the origin of a sign-in before reading its body', async () => {
+    const response = await fetch(`${await cloud()}/api/session`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{broken',
+    })
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ error: 'forbidden-origin' })
+  })
+
+  it('refuses a broken sign-in body, and one over 16 kB', async () => {
+    const url = await cloud()
+    const send = (body: string) => fetch(`${url}/api/session`, { method: 'POST', headers: own, body })
+    for (const [body, status] of [['{broken', 400], [JSON.stringify({ credential: 'x'.repeat(16 * 1024) }), 413]] as const) {
+      const response = await send(body)
+      expect(response.status).toBe(status)
+      expect(await response.json()).toEqual({ error: 'bad-request' })
+    }
   })
 })

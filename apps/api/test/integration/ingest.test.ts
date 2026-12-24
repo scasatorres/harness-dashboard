@@ -2,7 +2,7 @@
 import { gzipSync } from 'node:zlib'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import type { Database } from '../../src/data/db'
-import { parseIngest } from '../../src/services/ingest-payload'
+import { parseIngest } from '../../src/services/ingest-schema'
 import { auth, closeServers, get, ingest, post, raw, serveCloud, TOKEN } from '../support/app'
 import { emptyTables, summary, testDatabase } from '../support/cloud-fixtures'
 

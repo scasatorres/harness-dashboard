@@ -25,4 +25,10 @@ describe('layers', () => {
     expect(all.length).toBeGreaterThan(0)
     expect(all.filter((i) => forbidden.test(i.module))).toEqual([])
   })
+
+  it.each(['http/controllers', 'http/routes'])('%s does not import data', async (layer) => {
+    const all = await imports(layer)
+    expect(all.length).toBeGreaterThan(0)
+    expect(all.filter((i) => /\/data(\/|$)/.test(i.module))).toEqual([])
+  })
 })

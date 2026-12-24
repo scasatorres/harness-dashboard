@@ -4,7 +4,7 @@ import { createServer as createSocket, type AddressInfo } from 'node:net'
 import type { Database } from '../../src/data/db'
 import { pgStore } from '../../src/data/pg-store'
 import { createApp } from '../../src/http/app'
-import { createLogin } from '../../src/http/auth'
+import { createLogin } from '../../src/services/session'
 
 // Everything here is invented.
 export const TOKEN = 'invented-token-'.repeat(4)

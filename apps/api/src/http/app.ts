@@ -3,16 +3,24 @@ import { join, resolve } from 'node:path'
 import express, { type RequestHandler } from 'express'
 import type { CloudStore, SummaryStore } from '../data/store'
 import { createDashboard } from '../services/dashboard'
-import type { Login } from './auth'
-import { ingestRoute } from './ingest'
-import { denyAll, localHostOnly, noStore, onError, setHeaders } from './middleware'
-import { readRoutes } from './routes'
+import { createIngest } from '../services/ingest'
+import type { Login } from '../services/session'
+import { dashboardController } from './controllers/dashboard'
+import { ingestController } from './controllers/ingest'
+import { sessionController } from './controllers/session'
+import { denyAll, requireSession } from './middleware/access'
+import { notFound, onError } from './middleware/errors'
+import { noStore, setHeaders } from './middleware/headers'
+import { localHostOnly } from './middleware/local-host'
+import { dashboardRoutes } from './routes/dashboard'
+import { ingestRoutes } from './routes/ingest'
+import { localSessionRoutes, sessionRoutes } from './routes/session'
 import { securityHeaders } from './security'
 
 export interface CloudOptions {
   store: CloudStore
   ingestToken: string
-  /** The Google sign-in: its `/api/session` routes and the guard of every read. */
+  /** The Google sign-in: serves `/api/session` and guards every read. */
   login?: Login
   /**
    * Guards every read route instead of the login's: it must call `next` only for an
@@ -44,20 +52,20 @@ export function createApp(options: AppOptions) {
     app.use(setHeaders(securityHeaders(hasWeb ? readFileSync(indexFile, 'utf8') : '')))
     app.use('/api', noStore)
     // Its own token, so it goes before the user's authentication.
-    app.post('/api/ingest', ...ingestRoute(cloud.store, cloud.ingestToken))
+    ingestRoutes(app, cloud.ingestToken, ingestController(createIngest(cloud.store)))
     // Signing in and out is open to anyone; everything after it is not.
-    if (cloud.login) app.use('/api', cloud.login.routes)
-    app.use('/api', cloud.authenticate ?? cloud.login?.authenticate ?? denyAll)
+    if (cloud.login) app.use('/api', sessionRoutes(sessionController(cloud.login)))
+    app.use('/api', cloud.authenticate ?? (cloud.login ? requireSession(cloud.login) : denyAll))
   } else {
     app.use(localHostOnly)
-    // Tells the web page that there is nothing to sign in to.
-    app.get('/api/session', (_req, res) => {
-      res.json({ mode: 'local' })
-    })
+    localSessionRoutes(app)
   }
 
   const syncedAt = cloud && (() => cloud.store.syncedAt())
-  readRoutes(app, createDashboard({ store, vaultDir, mandatorySkills, collectedAt, syncedAt }))
+  const dashboard = createDashboard({ store, vaultDir, mandatorySkills, collectedAt, syncedAt })
+  dashboardRoutes(app, dashboardController(dashboard))
+  // Everything else under /api.
+  app.use('/api', notFound)
 
   if (hasWeb) {
     app.use(express.static(webDir!))
