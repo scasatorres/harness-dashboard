@@ -1,121 +1,191 @@
 # harness-dashboard
 
-Panel de solo lectura sobre el uso del harness de Claude Code: cuota, coste equivalente por agente y modelo, skills y sesiones. Tiene cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px. Los cambios de cada versión, en `CHANGELOG.md`.
+**English** | [Español](README.es.md)
 
-## Requisitos
+A read-only dashboard for your Claude Code usage: how much of your account quota is left, what each agent and model would cost at API list price, which skills you actually use, and what happened in each session.
 
-- Node 22.12 o posterior.
-- `jq`, para capturar la cuota.
+Claude Code writes raw logs and deletes old ones (after 30 days by default). This app turns them into small summaries that stay, without keeping your messages or code. It runs on your machine, and can optionally be deployed as a private cloud copy to read from your phone.
 
-## Instalación
+**At a glance:** TypeScript end to end (Vue 3 + Express 5 + Postgres), layered API, Google sign-in, Terraform, tests at four levels and CI/CD with GitHub Actions.
+
+The interface is in Spanish.
+
+## Screenshots
+
+All data shown is invented.
+
+![Overview: quota windows, key figures and daily cost by model](docs/screenshots/overview-light.png)
+
+![Agents: cost ranking and token detail, dark theme](docs/screenshots/agents-dark.png)
+
+![Sessions: list and detail with agents, skills and report](docs/screenshots/sessions-light.png)
+
+<img src="docs/screenshots/overview-mobile-dark.png" alt="Overview on a 375 px phone, dark theme" width="300">
+
+Four screens (Overview, Agents, Skills and Sessions), in light and dark, down to 375 px wide.
+
+## What it shows technically
+
+| Area | What is in the repository |
+| --- | --- |
+| Stack | Node 22.12+, TypeScript, npm workspaces; Vue 3, Vite, Tailwind, ECharts; Express 5; Postgres; Docker |
+| Layered API | HTTP (routes, controllers, middleware) → services → data. A [test](apps/api/test/unit/layers.test.ts) checks the imports of routes, controllers, services and data |
+| Auth | Google ID token verified on the server, a single allowed account, HMAC-signed `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`), same-origin check on sign-in and sign-out, Content Security Policy. Uploads use a separate bearer token compared in constant time |
+| Privacy of synced data | What leaves the machine is built [field by field](packages/collector/src/cloud-summary.ts), and the server rejects unknown fields |
+| Infrastructure as code | [Terraform](infra/) for Vercel and Neon; the session secret and the database URL go from ephemeral values to write-only Vercel variables. The state still holds secrets and is kept outside the repository |
+| Tests | Unit, integration and system tests with Vitest (web components included), browser tests with Playwright |
+| CI/CD | [GitHub Actions](.github/workflows/ci.yml): type checking, tests against a real Postgres, browser tests, Terraform validation, a smoke test of the Docker image and, on `main`, deployment to Vercel when the repository is configured for it. Actions are pinned by commit |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  logs["Claude Code logs<br/>~/.claude"] --> collector
+  collector --> files["Summaries<br/>local files"]
+  files --> local["Express API<br/>127.0.0.1"]
+  local --> web["Vue web app"]
+  files -- "sync: allowlisted fields, HTTPS" --> cloud["Same Express API<br/>cloud mode"]
+  cloud <--> db[("Postgres")]
+  cloud --> web2["Vue web app<br/>Google sign-in"]
+```
+
+| Folder | Content |
+| --- | --- |
+| `apps/api` | Express app: local and cloud modes, SQL migrations, Vercel adapter |
+| `apps/web` | Vue web app |
+| `packages/collector` | Reads the logs, writes the summaries, syncs, installs the service |
+| `packages/shared` | Types, aggregation and pricing used by both sides |
+| `infra` | Terraform modules |
+| `e2e` | Browser tests |
+
+## Key design decisions
+
+- **Keep summaries, not logs.** Figures survive when Claude Code deletes a log, and no messages, code or tool results are copied into them.
+- **Allowlist for what is uploaded.** Anything not named in the code stays on your machine, so a new field in a summary does not leak by default.
+- **Local by default.** The local panel listens on `127.0.0.1`, rejects other host names (against DNS rebinding) and uses no network. Cloud mode needs `HARNESS_DASHBOARD_DATABASE_URL`; a generic `DATABASE_URL` in your terminal does not switch it on.
+- **No server-side sessions.** The signed cookie says who and until when. The trade-off: revoking every session means changing the secret.
+- **Sync that is safe to repeat.** Only what changed is sent, the server upserts and never deletes, and a failed delivery is retried next time.
+- **Not tied to one host.** The core is Express and Postgres; Vercel is one [adapter](apps/api/src/vercel.ts), and the Docker image runs elsewhere.
+- **Honest figures.** A model without a known price is shown as "no price", never as zero, and the equivalent cost is labelled as list price, not as what you paid.
+
+## Requirements
+
+- Node 22.12 or later.
+- `jq`, to capture the quota.
+
+## Installation
 
 ```sh
 npm ci
-npm run setup   # una vez: captura de cuota desde la línea de estado
-npm start       # construye la web, recoge los datos y abre http://127.0.0.1:4319
+npm run setup   # once: captures the quota from the status line
+npm start       # builds the web app, collects the data and opens http://127.0.0.1:4319
 ```
 
-`npm run setup` modifica `statusLine` en `~/.claude/settings.json`: guarda antes una copia (`settings.json.harness-dashboard-*.bak`), ejecuta tu comando anterior tal cual y, si no tenías ninguno, instala uno mínimo. Se puede repetir sin efectos; si hay una versión anterior de la captura, la actualiza. Para quitarlo, restaura `statusLine` desde la copia.
+`npm run setup` changes `statusLine` in `~/.claude/settings.json`: it saves a copy first (`settings.json.harness-dashboard-*.bak`), runs your previous command unchanged and, if you had none, installs a minimal one. Running it again has no effect; an older version of the capture is updated. To remove it, restore `statusLine` from the copy.
 
-## Comandos
+## Commands
 
-| Comando | Qué hace |
+| Command | What it does |
 | --- | --- |
-| `npm start` | Construye la web (unos segundos, cada vez), recoge, la sirve con la API, abre el navegador y vuelve a recoger cada 60 s |
-| `npm run build` | Solo construye la web en `apps/web/dist` |
-| `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
-| `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
-| `npm run deploy` | Publica en Vercel la carpeta actual; ver «Publicar desde la consola» en `docs/puesta-en-marcha.md` |
-| `npm run sync` | Recoge y envía a la copia en la nube lo que haya cambiado. Con `-- --all`, lo reenvía todo |
-| `npm run service:install` | En macOS, envía cada 15 minutos con `launchd`; `service:uninstall` lo quita |
-| `npm run setup` | Instala la captura de cuota |
-| `npm test` | Tests unitarios. Los de la nube usan un Postgres en el propio proceso o, con `TEST_DATABASE_URL`, uno real |
-| `npm run test:e2e` | Tests en el navegador, con una carpeta personal vacía y temporal. La primera vez: `npx playwright install chromium` |
-| `npm run typecheck` | Comprobación de tipos |
+| `npm start` | Builds the web app (a few seconds, every time), collects, serves it with the API, opens the browser and collects again every 60 s |
+| `npm run build` | Only builds the web app into `apps/web/dist` |
+| `npm run dev:web` | Web app with hot reload; needs `npm start` in another terminal for the API |
+| `npm run collect` | Collects once. With `-- --verbose`, lists file and number of the unreadable lines |
+| `npm run deploy` | Publishes the current folder to Vercel; see «Publicar desde la consola» in `docs/puesta-en-marcha.md` |
+| `npm run sync` | Collects and sends the cloud copy what has changed. With `-- --all`, sends everything again |
+| `npm run service:install` | On macOS, sends every 15 minutes with `launchd`; `service:uninstall` removes it |
+| `npm run setup` | Installs the quota capture |
+| `npm test` | Unit, integration and system tests. Cloud ones use an in-process Postgres or, with `TEST_DATABASE_URL`, a real one. `test:api:unit`, `test:api:integration` and `test:api:system` run one level of the API |
+| `npm run test:e2e` | Browser tests, with an empty temporary home folder. The first time: `npx playwright install chromium` |
+| `npm run typecheck` | Type checking |
 
-## Copia en la nube
+## Cloud copy
 
-La misma aplicación puede servirse con una base Postgres y recibir los datos de tu equipo. Con `HARNESS_DASHBOARD_DATABASE_URL` definida, `npm start` arranca en modo nube; sin ella, el panel local de siempre, que no usa la red. Una `DATABASE_URL` de tu terminal no cuenta.
+The same application can be served with a Postgres database and receive the data from your machine. With `HARNESS_DASHBOARD_DATABASE_URL` set, `npm start` runs in cloud mode; without it, the local panel, which uses no network. A `DATABASE_URL` in your terminal does not count.
 
-Para leer las cifras hay que entrar con Google, y solo entra un correo. Para desplegar la tuya en Vercel y Neon con Terraform, sigue [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md); la imagen de Docker sirve para cualquier otro sitio.
+Reading the figures requires signing in with Google, and only one address gets in. To deploy your own on Vercel and Neon with Terraform, follow [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md) (written in Spanish); the Docker image works anywhere else.
 
-### Qué sale de tu equipo
+### What leaves your machine
 
-Cifras por sesión, nombres de proyecto, agente, modelo y skill, fechas, títulos de sesión, enlaces de PR, el catálogo de skills y las lecturas de cuota. Nunca informes, mensajes, código, rutas ni identificadores de mensajes o de registros; sí el identificador de cada sesión, que sirve para no duplicarla. Los títulos salen de la conversación: pueden mencionar lo que hablaste.
+Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue and the quota readings. Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation: they may mention what you talked about.
 
-### Servidor
+### Server
 
 ```sh
 docker build -t harness-dashboard .
-docker run -p 4319:4319 --env-file <archivo-fuera-del-repositorio> harness-dashboard
+docker run -p 4319:4319 --env-file <file-outside-the-repository> harness-dashboard
 ```
 
-| Variable | Uso |
+| Variable | Use |
 | --- | --- |
-| `HARNESS_DASHBOARD_DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) |
-| `HARNESS_DASHBOARD_INGEST_TOKEN` | Token del envío, de 32 caracteres o más (`openssl rand -hex 32`) |
-| `GOOGLE_CLIENT_ID` | Cliente OAuth web de Google |
-| `ALLOWED_EMAIL` | La única cuenta de Google que puede entrar |
-| `HARNESS_DASHBOARD_SESSION_SECRET` | Firma la cookie de sesión; 32 caracteres o más (`openssl rand -hex 32`). Cambiarlo cierra todas las sesiones |
-| `HARNESS_DASHBOARD_TZ` | Zona horaria de tu equipo, como `Europe/Madrid`. Sin ella, los días se cuentan en la del servidor y los totales por periodo pueden no coincidir |
-| `PORT` | Puerto; por defecto, `HARNESS_DASHBOARD_PORT` o `4319` |
+| `HARNESS_DASHBOARD_DATABASE_URL` | Postgres connection. Tables are created and updated on start (`apps/api/migrations/`) |
+| `HARNESS_DASHBOARD_INGEST_TOKEN` | Upload token, 32 characters or more (`openssl rand -hex 32`) |
+| `GOOGLE_CLIENT_ID` | Google OAuth web client |
+| `ALLOWED_EMAIL` | The only Google account that can sign in |
+| `HARNESS_DASHBOARD_SESSION_SECRET` | Signs the session cookie; 32 characters or more (`openssl rand -hex 32`). Changing it closes every session |
+| `HARNESS_DASHBOARD_TZ` | Time zone of your machine, such as `Europe/Madrid`. Without it, days are counted in the server's and period totals may differ |
+| `PORT` | Port; by default, `HARNESS_DASHBOARD_PORT` or `4319` |
 
-Sin las tres de la sesión, el servidor no arranca. Necesita HTTPS por delante (la cookie es `Secure`). La sesión dura 7 días y no se guarda en el servidor: «Cerrar sesión» borra la cookie del navegador; para anular todas, cambia el secreto.
+Without the three sign-in variables (`GOOGLE_CLIENT_ID`, `ALLOWED_EMAIL` and the session secret) the server does not start. It needs HTTPS in front (the cookie is `Secure`). A session lasts 7 days and is not stored on the server: signing out deletes the browser's cookie; to revoke all of them, change the secret.
 
-### Envío desde tu equipo
+### Sending from your machine
 
 ```sh
 mkdir -p ~/.config/harness-dashboard
-(umask 077; cat > ~/.config/harness-dashboard/ingest-token)   # pega el token, Intro y Ctrl-D
-HARNESS_DASHBOARD_SYNC_URL=https://tu-panel.example.com npm run sync
+(umask 077; cat > ~/.config/harness-dashboard/ingest-token)   # paste the token, Enter and Ctrl-D
+HARNESS_DASHBOARD_SYNC_URL=https://your-panel.example.com npm run sync
 ```
 
-| Variable | Uso |
+| Variable | Use |
 | --- | --- |
-| `HARNESS_DASHBOARD_SYNC_URL` | Dirección de la copia. Solo `https://`; `http://` únicamente en `localhost` |
-| `HARNESS_DASHBOARD_INGEST_TOKEN` | El token. Si falta, se lee del archivo |
-| `HARNESS_DASHBOARD_INGEST_TOKEN_FILE` | Por defecto `~/.config/harness-dashboard/ingest-token`; se rechaza si otros usuarios pueden leerlo (`chmod 600`) |
+| `HARNESS_DASHBOARD_SYNC_URL` | Address of the copy. Only `https://`; `http://` just on `localhost` |
+| `HARNESS_DASHBOARD_INGEST_TOKEN` | The token. If missing, it is read from the file |
+| `HARNESS_DASHBOARD_INGEST_TOKEN_FILE` | By default `~/.config/harness-dashboard/ingest-token`; rejected if other users can read it (`chmod 600`) |
 
-`npm run sync` y `service:install` leen además un archivo `.env` de la raíz, si existe; los demás comandos no. Git y Docker ignoran `.env` y `.env.*`: no pongas secretos en ningún otro archivo del repositorio. Si guardas el token en `.env`, ponle `chmod 600`.
+`npm run sync` and `service:install` also read a `.env` file at the root, if there is one; the other commands do not. Git and Docker ignore `.env` and `.env.*`: put no secrets in any other file of the repository. If you keep the token in `.env`, give it `chmod 600`.
 
-Lo enviado se recuerda en `sync-state.json`, en la carpeta de datos: sin cambios no se envía nada, y lo que no llega se envía la siguiente vez. El servidor nunca borra; para reconstruir la copia, `npm run sync -- --all`. Actualiza primero el servidor y después tu equipo: el servidor rechaza campos que no conoce.
+What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
 
-Para enviar solo, `npm run service:install`.
+To send automatically, `npm run service:install`.
 
-## Dónde están los datos
+## Where the data lives
 
-Nada de tus datos se guarda en el repositorio. Dos recogidas no se ejecutan a la vez: la segunda espera (cerrojo `collect.lock` en la carpeta de datos).
+None of your data is stored in the repository. Two collections never run at once: the second one waits (lock `collect.lock` in the data folder).
 
-| Dato | Lugar |
+| Data | Location |
 | --- | --- |
-| Resúmenes por sesión, catálogo y lecturas de cuota | `~/.local/share/harness-dashboard/` (solo tu usuario) |
-| Registros originales (solo lectura) | `~/.claude/projects/` |
-| Informes de sesión (solo lectura) | `<vault>/Proyectos/claude-harness/Informes/` |
-| Resumen de uso (lo escribe el recolector) | `<vault>/Proyectos/harness-dashboard/Resumen de uso.md` |
+| Session summaries, catalogue and quota readings | `~/.local/share/harness-dashboard/` (your user only) |
+| Original logs (read only) | `~/.claude/projects/` |
+| Session reports (read only) | `<vault>/Proyectos/claude-harness/Informes/` |
+| Usage digest (written by the collector) | `<vault>/Proyectos/harness-dashboard/Resumen de uso.md` |
 
-Los resúmenes guardan cifras, nombres, fechas, títulos de sesión y enlaces de PR; nunca mensajes, código ni resultados de herramientas. Si Claude Code borra un registro, su resumen se conserva; como borra registros antiguos (30 días por defecto), arranca el panel o ejecuta `npm run collect` antes.
+The vault is an optional folder of Markdown notes. Summaries keep figures, names, dates, session titles and PR links; never messages, code or tool results. If Claude Code deletes a log, its summary is kept; since it deletes old logs (30 days by default), start the panel or run `npm run collect` before that.
 
-La nota del vault no contiene títulos, textos de informes, rutas ni enlaces, solo nombres de proyecto, agente, modelo y skill, fechas y cifras. Se escribe cuando cambian sus datos: en cada `npm start` o `npm run collect` y, con el panel abierto, como mucho una vez al día. No se ejecuta ningún comando de git; ten en cuenta que tu vault puede sincronizarse con un remoto.
+The vault note has no titles, report texts, paths or links, only project, agent, model and skill names, dates and figures. It is written when its data changes: on every `npm start` or `npm run collect` and, with the panel open, at most once a day. No git command is run; bear in mind that your vault may sync with a remote.
 
-## Configuración
+## Configuration
 
-| Variable | Por defecto |
+| Variable | Default |
 | --- | --- |
-| `HARNESS_DASHBOARD_CLAUDE_DIR` | `CLAUDE_CONFIG_DIR` o `~/.claude` |
+| `HARNESS_DASHBOARD_CLAUDE_DIR` | `CLAUDE_CONFIG_DIR` or `~/.claude` |
 | `HARNESS_DASHBOARD_DATA_DIR` | `~/.local/share/harness-dashboard` |
-| `HARNESS_DASHBOARD_VAULT_DIR` | La línea `Vault` del bloque `claude-harness` de `CLAUDE.md` |
-| `HARNESS_DASHBOARD_DIGEST` | `off` desactiva la nota; una ruta la redirige |
+| `HARNESS_DASHBOARD_VAULT_DIR` | The `Vault` line of the `claude-harness` block of `CLAUDE.md` |
+| `HARNESS_DASHBOARD_DIGEST` | `off` disables the note; a path redirects it |
 | `HARNESS_DASHBOARD_PORT` | `4319` |
-| `HARNESS_DASHBOARD_NO_OPEN` | Con cualquier valor, no abre el navegador |
+| `HARNESS_DASHBOARD_NO_OPEN` | With any value, the browser is not opened |
 
-Las skills obligatorias se declaran en `config.json`. Los precios, con su fecha, están en `packages/shared/src/pricing.ts`; un modelo sin precio se muestra como «sin precio».
+Mandatory skills are declared in `config.json`. Prices, with their date, are in `packages/shared/src/pricing.ts`; a model without a price is shown as «sin precio».
 
-## Criterios de cálculo
+## Calculation rules
 
-- Cada mensaje cuenta una vez (`message.id`), igual que cada uso de una skill. En una sesión bifurcada, lo copiado pertenece a la original: se reconoce por el identificador de sesión de la línea y, si no, por la fecha de creación del archivo.
-- El estado de una skill solo mira sesiones reales, sin pruebas.
-- Las sesiones en carpetas temporales o de borrador son «Pruebas» y quedan ocultas por defecto.
-- Un worktree borrado llamado `<repo>-<algo>`, junto a `<repo>` y en una rama distinta de `main`, se agrupa con `<repo>`.
-- Las skills precargadas por un agente no cuentan como uso.
-- `general-purpose` se muestra como «Agente genérico», desglosado por la skill con la que se lanzó (`attributionSkill` de su registro).
-- Coste no asignado: lo que el `cost-state` de Claude Code cuenta en una sesión y no está en sus mensajes (diferencias de 0,0001 US$ o más). Cuenta en los totales, no sale en rankings, gráfico ni tablas (una línea dice cuánto es), no se reparte entre agentes, los porcentajes se calculan sin él y se fecha en la última actividad de la sesión, porque `cost-state` no tiene fecha. Sus tokens salen de la diferencia por modelo. No se calcula en sesiones que copian mensajes de otra (bifurcadas).
+- Each message counts once (`message.id`), as does each use of a skill. In a forked session, what was copied belongs to the original: it is recognised by the session identifier of the line and, failing that, by the file's creation date.
+- A skill's status only looks at real sessions, not tests.
+- Sessions in temporary or scratch folders are «Pruebas» (tests) and hidden by default.
+- A deleted worktree called `<repo>-<something>`, next to `<repo>` and on a branch other than `main` or `master`, is grouped with `<repo>`.
+- Skills preloaded by an agent do not count as use.
+- `general-purpose` is shown as «Agente genérico» (generic agent), broken down by the skill it was launched with (`attributionSkill` in its log).
+- Unassigned cost: what Claude Code's `cost-state` counts for a session and is not in its messages (differences of 0.0001 US$ or more). It counts in the totals, does not appear in rankings, chart or tables (a line says how much it is), is not shared among agents, percentages are computed without it, and it is dated at the session's last activity, because `cost-state` has no date. Its tokens come from the difference per model. It is not computed for sessions that copy messages from another (forks).
+
+## Licence
+
+[MIT](LICENSE). Changes of each version are in [`CHANGELOG.md`](CHANGELOG.md) (in Spanish).
