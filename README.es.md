@@ -29,7 +29,7 @@ Cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, tambi
 | Área | Qué hay en el repositorio |
 | --- | --- |
 | Stack | Node 22.12+, TypeScript, workspaces de npm; Vue 3, Vite, Tailwind, ECharts; Express 5; Postgres; Docker |
-| API por capas | HTTP (rutas, controladores, middleware) → servicios → datos. Un [test](apps/api/test/unit/layers.test.ts) falla si una capa importa la que no debe |
+| API por capas | HTTP (rutas, controladores, middleware) → servicios → datos. Un [test](apps/api/test/unit/layers.test.ts) comprueba las importaciones de rutas, controladores, servicios y datos |
 | Autenticación | Token de identidad de Google verificado en el servidor, una sola cuenta permitida, cookie `__Host-` firmada con HMAC (`HttpOnly`, `Secure`, `SameSite=Strict`), comprobación de mismo origen al entrar y salir, Content Security Policy. El envío usa otro token, comparado en tiempo constante |
 | Privacidad de lo enviado | Lo que sale del equipo se construye [campo a campo](packages/collector/src/cloud-summary.ts), y el servidor rechaza campos desconocidos |
 | Infraestructura como código | [Terraform](infra/) para Vercel y Neon; el secreto de sesión y la dirección de la base de datos pasan de valores efímeros a variables de Vercel de solo escritura. El estado sigue teniendo secretos y se guarda fuera del repositorio |

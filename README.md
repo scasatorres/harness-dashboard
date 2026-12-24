@@ -29,7 +29,7 @@ Four screens (Overview, Agents, Skills and Sessions), in light and dark, down to
 | Area | What is in the repository |
 | --- | --- |
 | Stack | Node 22.12+, TypeScript, npm workspaces; Vue 3, Vite, Tailwind, ECharts; Express 5; Postgres; Docker |
-| Layered API | HTTP (routes, controllers, middleware) → services → data. A [test](apps/api/test/unit/layers.test.ts) fails if a layer imports the wrong one |
+| Layered API | HTTP (routes, controllers, middleware) → services → data. A [test](apps/api/test/unit/layers.test.ts) checks the imports of routes, controllers, services and data |
 | Auth | Google ID token verified on the server, a single allowed account, HMAC-signed `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`), same-origin check on sign-in and sign-out, Content Security Policy. Uploads use a separate bearer token compared in constant time |
 | Privacy of synced data | What leaves the machine is built [field by field](packages/collector/src/cloud-summary.ts), and the server rejects unknown fields |
 | Infrastructure as code | [Terraform](infra/) for Vercel and Neon; the session secret and the database URL go from ephemeral values to write-only Vercel variables. The state still holds secrets and is kept outside the repository |
