@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { MAIN_AGENT, SCHEMA_VERSION, type SessionPart, type SessionSummary } from '@harness-dashboard/shared'
 import { readInstalledCatalog } from './catalog'
 import type { Config } from './config'
+import { readDefectNote } from './defects'
 import { parseLog } from './parse'
 import { resolveProject } from './project'
 import { ensurePrivateDir, readSummaries, sessionFile, writeAtomic } from './storage'
@@ -88,16 +89,17 @@ async function agentType(logPath: string): Promise<string | null> {
   }
 }
 
+async function writeIfChanged(path: string, content: string): Promise<void> {
+  if ((await readFile(path, 'utf8').catch(() => null)) !== content) await writeAtomic(path, content)
+}
+
 export async function collect(config: Config): Promise<CollectResult> {
   await ensurePrivateDir(config.dataDir)
   await ensurePrivateDir(join(config.dataDir, 'sessions'))
 
   const catalog = await readInstalledCatalog(config.claudeDir)
-  const catalogFile = join(config.dataDir, 'catalog.json')
-  const catalogJson = JSON.stringify(catalog)
-  if ((await readFile(catalogFile, 'utf8').catch(() => null)) !== catalogJson) {
-    await writeAtomic(catalogFile, catalogJson)
-  }
+  await writeIfChanged(join(config.dataDir, 'catalog.json'), JSON.stringify(catalog))
+  await writeIfChanged(join(config.dataDir, 'defects.json'), JSON.stringify(await readDefectNote(config.defectsFile)))
   const skillNames = new Set(catalog.skills)
 
   const summaries = new Map((await readSummaries(config.dataDir)).map((s) => [s.id, s]))

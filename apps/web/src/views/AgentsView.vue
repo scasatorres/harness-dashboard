@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ContextNotes from '../components/ContextNotes.vue'
 import CostNote from '../components/CostNote.vue'
+import DefectsSection from '../components/DefectsSection.vue'
 import EmptyFiltered from '../components/EmptyFiltered.vue'
 import FilterBar from '../components/FilterBar.vue'
 import ModelTag from '../components/ModelTag.vue'
@@ -164,4 +165,5 @@ const lines = computed(() =>
       </section>
     </template>
   </template>
+  <DefectsSection />
 </template>

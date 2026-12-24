@@ -1,5 +1,6 @@
 export * from './collect'
 export * from './config'
+export * from './defects'
 export * from './digest'
 export * from './run'
 export * from './setup'

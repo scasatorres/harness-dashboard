@@ -1,4 +1,4 @@
-import { readCatalog, readQuota, readSummaries, readSummary } from '@harness-dashboard/collector'
+import { readCatalog, readDefects, readQuota, readSummaries, readSummary } from '@harness-dashboard/collector'
 import { hasActivity } from '@harness-dashboard/shared'
 import type { SummaryStore } from './store'
 
@@ -12,5 +12,6 @@ export function fileStore(dataDir: string): SummaryStore {
     },
     catalog: () => readCatalog(dataDir),
     quota: () => readQuota(dataDir),
+    defects: () => readDefects(dataDir),
   }
 }

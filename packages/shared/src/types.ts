@@ -105,6 +105,32 @@ export interface QuotaReading {
   sevenDay?: QuotaWindowReading
 }
 
+/** Defects found in one agent's work on one pull request. */
+export interface DefectCounts {
+  blocking: number
+  important: number
+  minor: number
+}
+
+export type DefectAgent = 'coder' | 'qa'
+
+/** One row of the defect log. A null agent did not work on the pull request. */
+export interface DefectRow {
+  date: string
+  project: string
+  pr: string
+  coder: DefectCounts | null
+  qa: DefectCounts | null
+  /** Rebuilt afterwards from the history, not noted at the time. */
+  reconstructed: boolean
+}
+
+export interface DefectLog {
+  rows: DefectRow[]
+  /** Rows of the note that could not be read. Their text is never kept. */
+  skippedRows: number
+}
+
 /** Body of POST /api/ingest. */
 export interface IngestPayload {
   sessions?: UsageSummary[]
@@ -335,6 +361,44 @@ export interface QuotaResponse extends Synced {
   now: number
   fiveHour: QuotaWindowState
   sevenDay: QuotaWindowState
+}
+
+export interface DefectPoint {
+  date: string
+  project: string
+  pr: string
+  counts: DefectCounts
+  reconstructed: boolean
+  /** Serious defects per pull request over the last 10 up to this one; null before the 10th. */
+  average: number | null
+}
+
+/** `last` and `previous` are sums of serious defects over 10 pull requests each. */
+export type DefectStatus =
+  | { kind: 'few'; count: number; needed: number }
+  | { kind: 'stable' | 'unchanged' | 'improves' | 'worsens'; last: number; previous: number; window: number }
+
+export interface AgentDefects {
+  /** Over the whole history of the project, whatever the period. */
+  status: DefectStatus
+  /** Date of its latest pull request in the whole history of the project; null if none. */
+  lastDate: string | null
+  /** Those of the period, oldest first. */
+  points: DefectPoint[]
+}
+
+export interface DefectsResponse extends Synced {
+  filters: Filters
+  /** Serious defects per pull request at or under which an agent counts as stable. */
+  threshold: number
+  /** False when the log has no readable row at all, whatever the filters. */
+  logged: boolean
+  skippedRows: number
+  /** Top of the vertical scale of both charts. */
+  scaleMax: number
+  agents: Record<DefectAgent, AgentDefects>
+  /** Rows of the project and period, oldest first. */
+  rows: DefectRow[]
 }
 
 export interface MetaResponse extends Synced {

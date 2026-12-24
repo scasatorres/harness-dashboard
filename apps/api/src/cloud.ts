@@ -38,11 +38,13 @@ export async function createCloudApp(
           verify,
         })
     const store = pgStore(db)
+    const { mandatorySkills, stableDefectsPerPr } = loadConfig(env)
     const app = createApp({
       store,
       cloud: { store, ingestToken, login, authenticate },
       vaultDir: null,
-      mandatorySkills: loadConfig(env).mandatorySkills,
+      mandatorySkills,
+      stableDefectsPerPr,
       webDir,
     })
     return { app, db }

@@ -22,6 +22,10 @@ export function pgStore(db: Database): CloudStore {
       const { rows } = await db.query('SELECT reading FROM quota_readings ORDER BY at')
       return rows.map((r) => r.reading as QuotaReading)
     },
+    // The defect log is not sent to the cloud.
+    async defects() {
+      return { rows: [], skippedRows: 0 }
+    },
     async syncedAt() {
       const { rows } = await db.query(
         `SELECT greatest((SELECT max(updated_at) FROM sessions), (SELECT max(updated_at) FROM quota_readings),

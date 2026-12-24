@@ -24,6 +24,8 @@ Todos los datos que se ven son inventados.
 
 Cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px.
 
+Agentes acaba además con los defectos por pull request de los agentes `coder` y `qa` y si van mejorando. Solo sale en el panel local y necesita la tabla que escribe el harness de Claude Code (ver [Dónde están los datos](#dónde-están-los-datos)).
+
 ## Qué muestra técnicamente
 
 | Área | Qué hay en el repositorio |
@@ -156,6 +158,7 @@ Nada de tus datos se guarda en el repositorio. Dos recogidas no se ejecutan a la
 | --- | --- |
 | Resúmenes por sesión, catálogo y lecturas de cuota | `~/.local/share/harness-dashboard/` (solo tu usuario) |
 | Registros originales (solo lectura) | `~/.claude/projects/` |
+| Registro de defectos por pull request (solo lectura) | `<vault>/Aprendizajes/Agentes/Defectos.md` o, sin vault, `~/.config/claude-harness/agentes/Defectos.md` |
 | Informes de sesión (solo lectura) | `<vault>/Proyectos/claude-harness/Informes/` |
 | Resumen de uso (lo escribe el recolector) | `<vault>/Proyectos/harness-dashboard/Resumen de uso.md` |
 
@@ -174,7 +177,7 @@ La nota del vault no contiene títulos, textos de informes, rutas ni enlaces, so
 | `HARNESS_DASHBOARD_PORT` | `4319` |
 | `HARNESS_DASHBOARD_NO_OPEN` | Con cualquier valor, no abre el navegador |
 
-Las skills obligatorias se declaran en `config.json`. Los precios, con su fecha, están en `packages/shared/src/pricing.ts`; un modelo sin precio se muestra como «sin precio».
+Las skills obligatorias y el umbral de defectos para considerar estable a un agente (`stableDefectsPerPr`) se declaran en `config.json`. Los precios, con su fecha, están en `packages/shared/src/pricing.ts`; un modelo sin precio se muestra como «sin precio».
 
 ## Criterios de cálculo
 

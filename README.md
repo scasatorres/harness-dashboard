@@ -24,6 +24,8 @@ All data shown is invented.
 
 Four screens (Overview, Agents, Skills and Sessions), in light and dark, down to 375 px wide.
 
+The Agents screen also ends with the defects per pull request of the `coder` and `qa` agents, and whether they are improving. It only shows in the local panel and needs the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)).
+
 ## What it shows technically
 
 | Area | What is in the repository |
@@ -156,6 +158,7 @@ None of your data is stored in the repository. Two collections never run at once
 | --- | --- |
 | Session summaries, catalogue and quota readings | `~/.local/share/harness-dashboard/` (your user only) |
 | Original logs (read only) | `~/.claude/projects/` |
+| Log of defects per pull request (read only) | `<vault>/Aprendizajes/Agentes/Defectos.md` or, without a vault, `~/.config/claude-harness/agentes/Defectos.md` |
 | Session reports (read only) | `<vault>/Proyectos/claude-harness/Informes/` |
 | Usage digest (written by the collector) | `<vault>/Proyectos/harness-dashboard/Resumen de uso.md` |
 
@@ -174,7 +177,7 @@ The vault note has no titles, report texts, paths or links, only project, agent,
 | `HARNESS_DASHBOARD_PORT` | `4319` |
 | `HARNESS_DASHBOARD_NO_OPEN` | With any value, the browser is not opened |
 
-Mandatory skills are declared in `config.json`. Prices, with their date, are in `packages/shared/src/pricing.ts`; a model without a price is shown as «sin precio».
+Mandatory skills, and the number of defects at which an agent counts as stable (`stableDefectsPerPr`), are declared in `config.json`. Prices, with their date, are in `packages/shared/src/pricing.ts`; a model without a price is shown as «sin precio».
 
 ## Calculation rules
 
