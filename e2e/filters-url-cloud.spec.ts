@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { summary } from '../apps/api/test/cloud-fixtures'
+import { summary } from '../apps/api/test/support/cloud-fixtures'
 
 // Acceptance tests of the filters in the URL on the deployed copy: access, sign-out and expiry.
 
@@ -13,7 +13,7 @@ test.beforeAll(async ({}, info) => {
   url = `http://localhost:${port}`
   const up = () => fetch(`${url}/api/session`).then(() => true, () => false)
   if (await up()) throw new Error(`port ${port} is in use`)
-  server = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/cloud-server.ts', String(port)], {
+  server = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/support/cloud-server.ts', String(port)], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: 'ignore',
   })

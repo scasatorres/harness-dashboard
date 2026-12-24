@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { UsageSummary } from '@harness-dashboard/shared'
-import type { SummaryStore } from '../src/data/store'
-import { createDashboard } from '../src/services/dashboard'
+import type { SummaryStore } from '../../src/data/store'
+import { createDashboard } from '../../src/services/dashboard'
 
 const session = (id: string, project: string, isTest = false): UsageSummary => ({
   schemaVersion: 4,

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { summary } from '../apps/api/test/cloud-fixtures'
+import { summary } from '../apps/api/test/support/cloud-fixtures'
 import { setQuota, startServer } from './fixtures'
 
 // Acceptance tests of the key figures and the comparison in Resumen. Everything here is invented.
@@ -127,7 +127,7 @@ test.beforeAll(async ({}, info) => {
   cloudUrl = `http://localhost:${base + 5}`
   const up = () => fetch(`${cloudUrl}/api/session`).then(() => true, () => false)
   if (await up()) throw new Error(`port ${base + 5} is in use`)
-  cloud = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/cloud-server.ts', String(base + 5)], {
+  cloud = spawn(process.execPath, ['--import', 'tsx', 'apps/api/test/support/cloud-server.ts', String(base + 5)], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     stdio: 'ignore',
   })

@@ -1,21 +1,18 @@
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { createHash } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/http/app'
-import { SESSION_SECONDS, createLogin, type Claims } from '../src/http/auth'
-import type { Database } from '../src/data/db'
-import { pgStore } from '../src/data/pg-store'
-import { fileStore } from '../src/data/file-store'
-import { testDatabase } from './cloud-fixtures'
+import { createApp } from '../../src/http/app'
+import { SESSION_SECONDS, createLogin, type Claims } from '../../src/http/auth'
+import type { Database } from '../../src/data/db'
+import { pgStore } from '../../src/data/pg-store'
+import { fileStore } from '../../src/data/file-store'
+import { testDatabase } from '../support/cloud-fixtures'
+import { closeServers, EMAIL, listen as serve, testLogin } from '../support/app'
 
 // Everything here is invented; no request leaves this machine.
 const CLIENT = 'invented.apps.googleusercontent.com'
-const SECRET = 'invented-session-secret-'.repeat(2)
-const EMAIL = 'ana.pruebas@example.com'
 const NOW = Date.parse('2026-05-01T10:00:00Z')
 
 const claims = (extra: Partial<Claims> = {}): Claims => ({
@@ -29,7 +26,6 @@ const claims = (extra: Partial<Claims> = {}): Claims => ({
 
 let db: Database
 let web: string
-const servers: Server[] = []
 let time = NOW
 const PAGE = '<!doctype html><script>var a = 1</script>'
 
@@ -39,25 +35,19 @@ beforeAll(async () => {
   await writeFile(join(web, 'index.html'), PAGE)
 }, 60_000)
 afterAll(async () => {
-  for (const s of servers) s.close()
+  closeServers()
   await db.end()
   await rm(web, { recursive: true, force: true })
 })
 
-async function listen(app: ReturnType<typeof createApp>) {
-  const server = app.listen(0, '127.0.0.1')
-  servers.push(server)
-  await new Promise((done) => server.once('listening', done))
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-}
+const listen = async (app: ReturnType<typeof createApp>) => (await serve(app)).url
 
 /** The fake verifier takes the token as the name of the claims to return. */
 function cloud(tokens: Record<string, Claims> = { good: claims() }, allowedEmail = EMAIL) {
   const store = pgStore(db)
-  const login = createLogin({
+  const login = testLogin({
     clientId: CLIENT,
     allowedEmail,
-    secret: SECRET,
     now: () => time,
     verify: async (token, clientId) => {
       expect(clientId).toBe(CLIENT)

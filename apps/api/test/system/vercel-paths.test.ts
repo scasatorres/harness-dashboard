@@ -2,11 +2,10 @@ import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { root } from '../support/process'
 
-const root = fileURLToPath(new URL('../../../', import.meta.url))
 let temp: string
 const run = promisify(execFile)
 

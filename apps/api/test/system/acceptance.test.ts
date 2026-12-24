@@ -1,23 +1,13 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
-import { request } from 'node:http'
-import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { freePort, raw } from '../support/app'
+import { root } from '../support/process'
 
 // The real start command, always with an invented HOME and nothing inherited but PATH.
-const root = fileURLToPath(new URL('../../../', import.meta.url))
 const started: { child: ChildProcess; home: string }[] = []
-
-const freePort = () =>
-  new Promise<number>((done) => {
-    const s = createServer().listen(0, '127.0.0.1', () => {
-      const { port } = s.address() as AddressInfo
-      s.close(() => done(port))
-    })
-  })
 
 async function start(files: Record<string, string>) {
   const home = await mkdtemp(join(tmpdir(), 'hd-start-'))
@@ -39,22 +29,14 @@ async function start(files: Record<string, string>) {
     if (Date.now() > deadline || child.exitCode !== null) throw new Error(`start failed: ${output}`)
     await new Promise((done) => setTimeout(done, 50))
   }
-  const get = (path: string, host: string = `127.0.0.1:${port}`) =>
-    new Promise<{ status: number; text: string; body: any }>((done, fail) => {
-      request({ host: '127.0.0.1', port, path, headers: { host }, setHost: false }, (res) => {
-        let text = ''
-        res.on('data', (c) => (text += c))
-        res.on('end', () => {
-          let body: any = null
-          try {
-            body = JSON.parse(text)
-          } catch {}
-          done({ status: res.statusCode!, text, body })
-        })
-      })
-        .on('error', fail)
-        .end()
-    })
+  const get = async (path: string, host: string = `127.0.0.1:${port}`) => {
+    const { status, text } = await raw(port, path, 'GET', { host })
+    let body: any = null
+    try {
+      body = JSON.parse(text)
+    } catch {}
+    return { status, text, body }
+  }
   return { home, port, pid: child.pid!, get }
 }
 

@@ -1,15 +1,13 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { request, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { SessionSummary } from '@harness-dashboard/shared'
-import { createApp } from '../src/http/app'
-import { fileStore } from '../src/data/file-store'
+import { createApp } from '../../src/http/app'
+import { fileStore } from '../../src/data/file-store'
+import { closeServers, listen, raw } from '../support/app'
 
 let root: string
-let server: Server
 let port: number
 
 const summary = (id: string, isTest: boolean): SessionSummary => ({
@@ -64,26 +62,17 @@ beforeAll(async () => {
   await writeFile(join(reports, 'a.md'), '---\nsesion: real\n---\n# Informe\n')
   await writeFile(join(reports, 'b.md'), '# Otro\n- Sesión: `other`\n')
   const app = createApp({ store: fileStore(join(root, 'data')), vaultDir: join(root, 'vault'), mandatorySkills: [] })
-  server = app.listen(0, '127.0.0.1')
-  await new Promise((done) => server.once('listening', done))
-  port = (server.address() as AddressInfo).port
+  port = (await listen(app)).port
 })
 
 afterAll(async () => {
-  server.close()
+  closeServers()
   await rm(root, { recursive: true, force: true })
 })
 
-function get(path: string, host = `127.0.0.1:${port}`) {
-  return new Promise<{ status: number; body: any; headers: Record<string, unknown> }>((resolve, reject) => {
-    request({ host: '127.0.0.1', port, path, headers: { host } }, (res) => {
-      let text = ''
-      res.on('data', (chunk) => (text += chunk))
-      res.on('end', () => resolve({ status: res.statusCode!, body: JSON.parse(text), headers: res.headers }))
-    })
-      .on('error', reject)
-      .end()
-  })
+async function get(path: string, host = `127.0.0.1:${port}`) {
+  const { status, text, headers } = await raw(port, path, 'GET', { host })
+  return { status, body: JSON.parse(text) as any, headers }
 }
 
 describe('api', () => {

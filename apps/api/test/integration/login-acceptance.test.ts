@@ -1,36 +1,26 @@
-import { execFile } from 'node:child_process'
 import { createHmac } from 'node:crypto'
-import type { Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '../src/http/app'
-import { createLogin } from '../src/http/auth'
-import type { Database } from '../src/data/db'
-import { pgStore } from '../src/data/pg-store'
-import { summary, testDatabase } from './cloud-fixtures'
+import { createApp } from '../../src/http/app'
+import type { Database } from '../../src/data/db'
+import { pgStore } from '../../src/data/pg-store'
+import { summary, testDatabase } from '../support/cloud-fixtures'
+import { closeServers, EMAIL, listen, SECRET, testLogin, TOKEN } from '../support/app'
 
 // Everything here is invented; no request leaves this machine.
-const SECRET = 'invented-session-secret-'.repeat(2)
-const TOKEN = 'invented-token-'.repeat(4)
-const EMAIL = 'ana.pruebas@example.com'
 const READS = ['meta', 'quota', 'overview', 'agents', 'skills', 'sessions', 'sessions/cloud-1', 'nothing']
 
 let db: Database
-let server: Server
 let url: string
 
 beforeAll(async () => {
   db = await testDatabase()
   const store = pgStore(db)
   await store.ingest({ catalog: { skills: [], preloadedBy: {} }, sessions: [summary('cloud-1')], quota: [] })
-  const login = createLogin({ clientId: 'invented', allowedEmail: EMAIL, secret: SECRET, verify: async () => undefined })
-  server = createApp({ store, cloud: { store, ingestToken: TOKEN, login }, vaultDir: null, mandatorySkills: [] }).listen(0, '127.0.0.1')
-  await new Promise((done) => server.once('listening', done))
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const app = createApp({ store, cloud: { store, ingestToken: TOKEN, login: testLogin() }, vaultDir: null, mandatorySkills: [] })
+  url = (await listen(app)).url
 }, 60_000)
 afterAll(async () => {
-  server.close()
+  closeServers()
   await db.end()
 })
 
@@ -77,33 +67,4 @@ describe('ingest', () => {
     expect((await send({ authorization: `Bearer ${TOKEN}x` })).status).toBe(401)
     expect((await send({})).status).toBe(401)
   })
-})
-
-describe('server start', () => {
-  const root = fileURLToPath(new URL('../../../', import.meta.url))
-  const good: Record<string, string> = {
-    // Nothing listens there: a bad setup must stop before or instead of serving.
-    HARNESS_DASHBOARD_DATABASE_URL: 'postgres://nobody@127.0.0.1:1/none',
-    HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN,
-    HARNESS_DASHBOARD_SESSION_SECRET: SECRET,
-    GOOGLE_CLIENT_ID: 'invented',
-    ALLOWED_EMAIL: EMAIL,
-  }
-  const start = (env: Record<string, string>) =>
-    new Promise<{ code: unknown; out: string }>((done) =>
-      execFile(
-        process.execPath,
-        ['--import', 'tsx', 'apps/api/src/start.ts'],
-        { cwd: root, env: { PATH: process.env.PATH, PORT: '0', ...env }, timeout: 15_000 },
-        (error, stdout, stderr) => done({ code: error?.code ?? 0, out: stdout + stderr }),
-      ),
-    )
-  it.each([
-    ['HARNESS_DASHBOARD_INGEST_TOKEN', ''],
-    ['HARNESS_DASHBOARD_INGEST_TOKEN', 'a'.repeat(31)],
-  ])('stops with %s = "%s"', async (name, value) => {
-    const { code, out } = await start({ ...good, [name]: value })
-    expect(code).toBe(1)
-    expect(out).toContain(name)
-  }, 20_000)
 })
