@@ -1,5 +1,5 @@
 // The local panel stays local, whatever the shell holds. Everything here is invented.
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -8,7 +8,7 @@ import { createCloudApp } from '../../src/cloud'
 import { closeServers, freePort, get, post, TOKEN } from '../support/app'
 import { summary } from '../support/cloud-fixtures'
 import { capture, envFor as env, writeSession } from '../support/collector'
-import { killChildren, root, run } from '../support/process'
+import { killChildren, run } from '../support/process'
 
 let home: Awaited<ReturnType<typeof tempHome>>
 
@@ -31,30 +31,16 @@ describe('database setting', () => {
   })
 
   it('starts the local panel with a generic DATABASE_URL in the shell', async () => {
-    const home = await tempHome()
-    const child = spawn(process.execPath, ['--import', 'tsx', 'apps/api/src/start.ts'], {
-      cwd: root,
-      env: {
-        PATH: process.env.PATH,
-        HOME: home.home,
-        DATABASE_URL: generic,
-        HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN,
-        // Any free port.
-        HARNESS_DASHBOARD_PORT: String(20_000 + (process.pid % 20_000)),
-        HARNESS_DASHBOARD_NO_OPEN: '1',
-      },
+    const port = await freePort()
+    const app = run('apps/api/src/start.ts', {
+      PATH: process.env.PATH,
+      HOME: home.home,
+      DATABASE_URL: generic,
+      HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN,
+      HARNESS_DASHBOARD_PORT: String(port),
+      HARNESS_DASHBOARD_NO_OPEN: '1',
     })
-    let output = ''
-    child.stdout.on('data', (c) => (output += c))
-    child.stderr.on('data', (c) => (output += c))
-    const closed = new Promise((done) => child.once('close', done))
-    try {
-      await expect.poll(() => output, { timeout: 15_000 }).toContain('http://127.0.0.1:')
-    } finally {
-      child.kill('SIGKILL')
-      await closed
-      await home.cleanup()
-    }
+    await expect.poll(app.text, { timeout: 15_000 }).toContain('http://127.0.0.1:')
   }, 20_000)
 })
 

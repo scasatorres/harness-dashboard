@@ -36,36 +36,28 @@ const envFor = (url: string) => env(home, url)
 
 describe('from the logs to the cloud', () => {
   it('shows the same totals as the local panel, and the last sync time', async () => {
-    const home = await tempHome()
-    try {
-      await db.query('DELETE FROM sessions')
-      await db.query('DELETE FROM catalog')
-      const url = await serve(true)
-      expect((await json(`${url}/api/meta`)).syncedAt).toBeNull()
+    const url = await serve(true)
+    expect((await json(`${url}/api/meta`)).syncedAt).toBeNull()
 
-      const today = new Date().toLocaleDateString('sv')
-      await home.put('.claude/skills/alpha/SKILL.md', '---\nname: alpha\n---\n')
-      await home.put('.claude/projects/demo/uno.jsonl', jsonl(user(today, 'hola'), assistant(today, 'm1')))
-      await home.put('.claude/projects/demo/uno/subagents/agent-x.jsonl', jsonl(assistant(today, 'm2', { usage: { output_tokens: 7 } })))
-      await collect(home.config())
-      const target = await loadSyncTarget({ HARNESS_DASHBOARD_SYNC_URL: url, HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN })
-      expect(await sync(home.config(), target)).toMatchObject({ sessions: 1, rejected: 0 })
+    await home.put('.claude/skills/alpha/SKILL.md', '---\nname: alpha\n---\n')
+    await home.put('.claude/projects/demo/uno.jsonl', jsonl(user(today(), 'hola'), assistant(today(), 'm1')))
+    await home.put('.claude/projects/demo/uno/subagents/agent-x.jsonl', jsonl(assistant(today(), 'm2', { usage: { output_tokens: 7 } })))
+    await collect(home.config())
+    const target = await loadSyncTarget({ HARNESS_DASHBOARD_SYNC_URL: url, HARNESS_DASHBOARD_INGEST_TOKEN: TOKEN })
+    expect(await sync(home.config(), target)).toMatchObject({ sessions: 1, rejected: 0 })
 
-      const local = await readSummaries(home.config().dataDir)
-      const filters = { period: 'all', project: null, includeTests: true } as const
-      const remote = await json(`${url}/api/overview?period=all&includeTests=1`)
-      const { syncedAt, ...overview } = remote
-      expect(overview).toEqual(JSON.parse(JSON.stringify(buildOverview(local, filters))))
-      expect(overview.total.totalTokens).toBeGreaterThan(0)
-      expect(Date.parse(syncedAt)).toBeGreaterThan(0)
-      for (const route of ['meta', 'quota', 'agents', 'skills', 'sessions', 'sessions/uno']) {
-        expect((await json(`${url}/api/${route}`)).syncedAt, route).toBe(syncedAt)
-      }
-      // What the client builds is what the server accepts.
-      expect('payload' in parseIngest({ sessions: local.map(toCloudSummary) })).toBe(true)
-    } finally {
-      await home.cleanup()
+    const local = await readSummaries(home.config().dataDir)
+    const filters = { period: 'all', project: null, includeTests: true } as const
+    const remote = await json(`${url}/api/overview?period=all&includeTests=1`)
+    const { syncedAt, ...overview } = remote
+    expect(overview).toEqual(JSON.parse(JSON.stringify(buildOverview(local, filters))))
+    expect(overview.total.totalTokens).toBeGreaterThan(0)
+    expect(Date.parse(syncedAt)).toBeGreaterThan(0)
+    for (const route of ['meta', 'quota', 'agents', 'skills', 'sessions', 'sessions/uno']) {
+      expect((await json(`${url}/api/${route}`)).syncedAt, route).toBe(syncedAt)
     }
+    // What the client builds is what the server accepts.
+    expect('payload' in parseIngest({ sessions: local.map(toCloudSummary) })).toBe(true)
   })
 })
 
