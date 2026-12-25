@@ -45,10 +45,14 @@
   .slots { display: grid; grid-template-columns: repeat(20, 1fr); height: 22px; border: 1px solid var(--control); border-radius: 4px; }
   .slots i { border-right: 1px solid var(--control); }
   .slots i:last-child { border-right: 0; }
+  .slots i { position: relative; }
+  .slots i.prune::before { content: ""; position: absolute; left: -2px; top: -6px; bottom: -6px; width: 3px; background: var(--ink); }
   .slots i.on { background: var(--accent); box-shadow: inset 0 0 0 1px var(--bg); }
   .slots i.bad { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, var(--bg) 3px 6px); }
   .slotnote { font-size: .875rem; margin: .625rem 0 0; }
-  .batch { margin: 1.5rem 0 0; font-size: 1rem; border-bottom: 2px solid var(--line); padding-bottom: .375rem; }
+  .batch-head { margin-top: 1.5rem; border-bottom: 2px solid var(--line); padding-bottom: .375rem; scroll-margin-top: 1rem; }
+  .batch { margin: 0; font-size: 1rem; }
+  .ba { margin: .15rem 0 0; font-size: .875rem; color: var(--muted); }
   .items { list-style: none; margin: 0; padding: 0; }
   .items li { border-bottom: 1px solid var(--line); }
   .items li.bad { border-left: 3px solid var(--accent); padding-left: .75rem; }
@@ -60,7 +64,11 @@
   .tag { border: 1px solid var(--control); border-radius: 6px; padding: 0 .45rem; color: var(--ink); }
   .tag.reforzada { border-width: 2px; font-weight: 600; }
   .tag.retirada { border-style: dashed; color: var(--muted); }
-  .sugg { display: inline-block; margin-top: .4rem; font-size: .875rem; border-radius: 6px; padding: .1rem .55rem; background: var(--warn-bg); font-weight: 600; }
+  .sugg { display: inline-block; margin-top: .4rem; font-size: .875rem; border: 1px dashed var(--control); border-radius: 6px; padding: .1rem .55rem; }
+  .sugg.fix { background: var(--warn-bg); border-style: solid; border-color: transparent; font-weight: 600; }
+  .hint { border-left: 3px solid var(--control); padding-left: .875rem; font-size: .925rem; margin: 1rem 0 0; }
+  .hint-go { margin: 0; font-size: .925rem; }
+  .hint-go a { display: inline-flex; align-items: center; min-height: 44px; }
   .lesson dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; margin: 0 0 .875rem; font-size: .875rem; }
   .lesson dt { color: var(--muted); }
   .lesson dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -73,7 +81,10 @@
 
   /* Per project. */
   .bproj { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 2rem; }
+  .bproj { display: grid; gap: 2.5rem; }
+  .bproj > div { min-width: 0; }
   .bproj h3 { margin-bottom: 1rem; }
+  .rounds strong { font: 500 2rem var(--serif); margin-right: .25rem; }
   .clean { margin: 0; }
   .clean strong { font: 500 2rem var(--serif); margin-right: .25rem; }
   .projects th { overflow-wrap: anywhere; }
@@ -100,6 +111,7 @@
   @media (min-width: 1000px) {
     .attention { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
     .attention .pending { margin-top: 0; }
+    .bproj { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 3rem; }
     .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; }
   }
 }

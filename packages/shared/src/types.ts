@@ -123,6 +123,10 @@ export interface DefectRow {
   qa: DefectCounts | null
   /** Rebuilt afterwards from the history, not noted at the time. */
   reconstructed: boolean
+  /** Who found coder's serious defects; missing when the log does not say. */
+  foundBy?: DefectFinders
+  /** Review rounds; missing when the log does not say. */
+  rounds?: number
 }
 
 export interface DefectLog {
@@ -169,6 +173,15 @@ export interface Learnings {
   coder: LearningNote<Lesson>
   qa: LearningNote<Lesson>
   routes: LearningNote<Route>
+}
+
+/** Serious defects of coder, by who found each. */
+export interface DefectFinders {
+  qa: number
+  review: number
+  designer: number
+  ci: number
+  user: number
 }
 
 /** Body of POST /api/ingest. */
@@ -442,6 +455,22 @@ export interface DefectTally {
   qa: number | null
 }
 
+/** Who finds coder's serious defects, over its pull requests of the project and period. */
+export interface FinderSummary {
+  /** Some pull request of coder in the project says who found or how many rounds, in any period. */
+  known: boolean
+  coderPrs: number
+  /** Those that say who found or how many rounds. */
+  withData: number
+  /** Those that say who found. */
+  withFinders: number
+  /** Those whose origins do not add up to their serious defects: left out of `sums`. */
+  mismatched: number
+  sums: DefectFinders
+  /** Over the pull requests whose rounds are known. */
+  rounds: { sum: number; prs: number }
+}
+
 export interface DefectsResponse extends Synced {
   filters: Filters
   /** Serious defects per pull request at or under which an agent counts as stable. */
@@ -456,6 +485,7 @@ export interface DefectsResponse extends Synced {
   rows: DefectRow[]
   /** Pull requests of the project that the log lacks, newest first; the period does not apply. */
   unlogged: PullRequest[]
+  finders: FinderSummary
   total: DefectTally
   /** Those with pull requests in `total`, the one with most serious defects first. */
   projects: (DefectTally & { project: string })[]
@@ -482,9 +512,22 @@ export interface NoteHealth {
   known: number
 }
 
+/** Serious defects of an agent in up to 10 of its pull requests on each side of a day. */
+export interface BatchFigures {
+  added: string
+  before: { prs: number; serious: number }
+  after: { prs: number; serious: number }
+}
+
 export interface AgentLessons extends NoteHealth {
   /** Those of the project, in the order of the note. The id is unique in the response. */
-  lessons: (Lesson & { id: string })[]
+  /**
+   * Those of the project, in the order of the note. The id is unique in the response. `prunePrs` is set on a
+   * candidate to retire or merge: the pull requests of the agent since it was added.
+   */
+  lessons: (Lesson & { id: string; prunePrs: number | null })[]
+  /** One per day a loaded lesson of any project was added; null without a defect log to compare. */
+  batches: BatchFigures[] | null
   /** Lessons that are not retired, and those of them that repeated: of all the projects. */
   loaded: number
   failing: number

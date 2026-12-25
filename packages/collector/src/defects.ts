@@ -1,8 +1,8 @@
-import type { DefectCounts, DefectLog, DefectRow } from '@harness-dashboard/shared'
+import type { DefectCounts, DefectFinders, DefectLog, DefectRow } from '@harness-dashboard/shared'
 import { cellsOf, isDate, readNote, readTable } from './table'
 
 const HEADER = 'fecha|proyecto|pr|coder|qa|origen'
-/** With who found each defect and the review rounds, which are not read yet. */
+/** With who found coder's serious defects and the review rounds. */
 const LONG_HEADER = 'fecha|proyecto|pr|coder|qa|halla|rondas|origen'
 const DID_NOT_WORK = '—'
 
@@ -12,6 +12,18 @@ function countsOf(cell: string): DefectCounts | null | undefined {
   const match = /^(\d{1,4}) *\/ *(\d{1,4}) *\/ *(\d{1,4})$/.exec(cell)
   return match ? { blocking: Number(match[1]), important: Number(match[2]), minor: Number(match[3]) } : undefined
 }
+
+/** `qa/review/designer/CI/user`. Null when unknown; undefined when the cell is not valid. */
+function findersOf(cell: string): DefectFinders | null | undefined {
+  if (cell === DID_NOT_WORK) return null
+  const match = /^(\d{1,4}) *\/ *(\d{1,4}) *\/ *(\d{1,4}) *\/ *(\d{1,4}) *\/ *(\d{1,4})$/.exec(cell)
+  if (!match) return undefined
+  const [qa, review, designer, ci, user] = match.slice(1).map(Number) as [number, number, number, number, number]
+  return { qa, review, designer, ci, user }
+}
+
+/** Null when unknown; undefined when the cell is not valid. */
+const roundsOf = (cell: string) => (cell === DID_NOT_WORK ? null : /^\d{1,4}$/.test(cell) ? Number(cell) : undefined)
 
 /** A bare https address, also written as <address> or as a Markdown link. */
 function prOf(cell: string): string | null {
@@ -27,12 +39,24 @@ function rowOf(line: string, long: boolean): DefectRow | null {
   if (cells.length !== (long ? 8 : 6)) return null
   const [date, project, link, coderCell, qaCell] = cells as [string, string, string, string, string]
   const origin = cells.at(-1)
+  const foundBy = long ? findersOf(cells[5]!) : null
+  const rounds = long ? roundsOf(cells[6]!) : null
   const pr = prOf(link)
   const coder = countsOf(coderCell)
   const qa = countsOf(qaCell)
   if (!isDate(date) || !project || !pr || coder === undefined || qa === undefined) return null
+  if (foundBy === undefined || rounds === undefined) return null
   if (origin !== 'anotada' && origin !== 'reconstruida') return null
-  return { date, project, pr, coder, qa, reconstructed: origin === 'reconstruida' }
+  return {
+    date,
+    project,
+    pr,
+    coder,
+    qa,
+    reconstructed: origin === 'reconstruida',
+    ...(foundBy && { foundBy }),
+    ...(rounds !== null && { rounds }),
+  }
 }
 
 /** The rows of the defect table of a note. The person edits it by hand. */

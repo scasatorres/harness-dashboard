@@ -135,8 +135,8 @@ test.describe('learnings', () => {
     await openAll(page)
     for (const text of ['Falla en el taller', 'Falla en reservas', 'Falla la integración', 'Pantalla nueva']) await expect(pending(page).getByRole('link', { name: new RegExp(text) })).toBeVisible()
     for (const text of ['Reforzada que se repitió', 'Retirada que se repitió', 'Reciente sin repetir', 'Cambio de una línea', 'Refactor grande', 'Ruta mala']) await expect(pending(page)).not.toContainText(text)
-    // The later slice: suggestions to retire or merge, finder and rounds of lessons, trend hints.
-    await expect(page.locator('main')).not.toContainText(/retirar o fusionar|fusionar|podar|Antes y después|Pista/i)
+    // 11 loaded lessons are under the 17 of a candidate, and without a log there is no hint.
+    await expect(page.locator('main')).not.toContainText(/retirar o fusionar|Pista/i)
   })
 
   test('2: a pending link opens its target and takes the focus there, by keyboard', async ({ page }) => {

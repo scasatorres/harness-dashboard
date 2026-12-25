@@ -3,6 +3,7 @@ import type {
   AgentDefects,
   DefectAgent,
   DefectCounts,
+  DefectFinders,
   DefectLog,
   DefectPoint,
   DefectRow,
@@ -10,6 +11,7 @@ import type {
   DefectStatus,
   DefectTally,
   Filters,
+  FinderSummary,
   PullRequest,
   UsageSummary,
 } from './types'
@@ -109,6 +111,34 @@ function tallyByProject(rows: DefectRow[]): DefectsResponse['projects'] {
     .sort((a, b) => serious(b) - serious(a) || a.project.localeCompare(b.project))
 }
 
+/** `history` are the rows of the project; `rows`, those of them in the period. */
+function finderSummary(history: DefectRow[], rows: DefectRow[]): FinderSummary {
+  const ofCoder = (list: DefectRow[]) =>
+    list.flatMap(({ coder, foundBy, rounds }) => (coder ? [{ serious: seriousDefects(coder), foundBy, rounds }] : []))
+  const says = (p: { foundBy?: DefectFinders; rounds?: number }) => p.foundBy !== undefined || p.rounds !== undefined
+  const prs = ofCoder(rows)
+  const sums: DefectFinders = { qa: 0, review: 0, designer: 0, ci: 0, user: 0 }
+  const origins = Object.keys(sums) as (keyof DefectFinders)[]
+  let withFinders = 0
+  let mismatched = 0
+  for (const { serious, foundBy } of prs) {
+    if (!foundBy) continue
+    withFinders++
+    if (origins.reduce((sum, o) => sum + foundBy[o], 0) !== serious) mismatched++
+    else for (const o of origins) sums[o] += foundBy[o]
+  }
+  const rounds = prs.flatMap((p) => p.rounds ?? [])
+  return {
+    known: ofCoder(history).some(says),
+    coderPrs: prs.length,
+    withData: prs.filter(says).length,
+    withFinders,
+    mismatched,
+    sums,
+    rounds: { sum: rounds.reduce((a, b) => a + b, 0), prs: rounds.length },
+  }
+}
+
 /**
  * The project filter applies to everything; the period only to what is shown.
  * "Include tests" has no effect: the log has no test sessions.
@@ -145,6 +175,7 @@ export function buildDefects(
     scaleMax: top + (top % 2),
     agents,
     rows,
+    finders: finderSummary(history, rows),
     total: tally(rows),
     projects: tallyByProject(rows),
     unlogged: unloggedPrs(log, sessions, filters.project, now),

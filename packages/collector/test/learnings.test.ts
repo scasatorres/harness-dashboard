@@ -95,14 +95,14 @@ Sin barra inicial. | qa | 3 | | reforzada
 })
 
 describe('defect log with who found each defect and the rounds', () => {
-  it('reads the eight columns and ignores the two new ones', () => {
+  it('reads the eight columns and counts a short row as unreadable', () => {
     const note = `| Fecha | Proyecto | PR | coder | qa | Halla | Rondas | Origen |
 |---|---|---|---|---|---|---|---|
-| 2026-03-10 | demo | https://example.com/demo/pull/1 | 1/0/2 | — | qa 1 | 2 | anotada |
+| 2026-03-10 | demo | https://example.com/demo/pull/1 | 1/0/2 | — | 1/0/0/0/0 | 2 | anotada |
 | 2026-03-10 | demo | https://example.com/demo/pull/2 | 1/0/2 | — | anotada |
 `
     expect(parseDefects(note)).toMatchObject({
-      rows: [{ pr: 'https://example.com/demo/pull/1', coder: { blocking: 1 }, qa: null, reconstructed: false }],
+      rows: [{ pr: 'https://example.com/demo/pull/1', coder: { blocking: 1 }, qa: null, reconstructed: false, rounds: 2 }],
       skippedRows: 1,
     })
   })

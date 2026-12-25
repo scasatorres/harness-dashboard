@@ -3,6 +3,7 @@ import {
   MAIN_AGENT,
   type Catalog,
   type DefectCounts,
+  type DefectFinders,
   type DefectLog,
   type DefectRow,
   type LearningNote,
@@ -102,6 +103,14 @@ export const toCloudCatalog = (catalog: Catalog): Catalog => ({
 const counts = (c: DefectCounts | null) =>
   c && { blocking: c.blocking, important: c.important, minor: c.minor }
 
+const finders = (f: DefectFinders): DefectFinders => ({
+  qa: f.qa,
+  review: f.review,
+  designer: f.designer,
+  ci: f.ci,
+  user: f.user,
+})
+
 /** The server would reject the whole log for one of these. */
 const sendable = (row: DefectRow) =>
   /^https:\/\//i.test(row.pr) && row.pr.length <= MAX.url && !row.pr.includes('\0') && row.pr.isWellFormed()
@@ -120,6 +129,8 @@ export function toCloudDefects(log: DefectLog): DefectLog {
       coder: counts(r.coder),
       qa: counts(r.qa),
       reconstructed: r.reconstructed,
+      ...(r.foundBy && { foundBy: finders(r.foundBy) }),
+      ...(r.rounds === undefined ? {} : { rounds: r.rounds }),
     })),
     skippedRows: log.skippedRows + log.rows.length - rows.length,
   }
