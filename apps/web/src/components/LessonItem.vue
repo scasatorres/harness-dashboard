@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { isFailing } from '@harness-dashboard/shared'
+import { isFailing, type LearningAgent } from '@harness-dashboard/shared'
 import { formatDate, formatInt } from '../lib/format'
 import { times, type ShownLesson } from '../lib/learnings'
 import AppIcon from './AppIcon.vue'
 
-defineProps<{ lesson: ShownLesson }>()
+defineProps<{ lesson: ShownLesson; agent: LearningAgent }>()
 </script>
 
 <template>
@@ -18,7 +18,8 @@ defineProps<{ lesson: ShownLesson }>()
           <span>{{ times(lesson.times) }}</span>
           <AppIcon name="chevron" />
         </span>
-        <span v-if="isFailing(lesson)" class="sugg">No funciona: cámbiala o refuérzala</span>
+        <span v-if="isFailing(lesson)" class="sugg fix">No funciona: cámbiala o refuérzala</span>
+        <span v-if="lesson.prunePrs !== null" class="sugg">Candidata a retirar o fusionar</span>
       </summary>
       <dl>
         <dt>Ámbito</dt>
@@ -31,6 +32,10 @@ defineProps<{ lesson: ShownLesson }>()
         <dd>{{ lesson.added ? formatDate(lesson.added) : 'sin fecha' }}</dd>
         <dt>Última repetición</dt>
         <dd>{{ lesson.repeated ? formatDate(lesson.repeated) : 'no consta' }}</dd>
+        <template v-if="lesson.prunePrs !== null">
+          <dt>Sin repetirse</dt>
+          <dd>{{ formatInt(lesson.prunePrs) }} pull requests de {{ agent }}</dd>
+        </template>
       </dl>
     </details>
   </li>

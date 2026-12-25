@@ -9,6 +9,7 @@ import type { ResourceHandle } from '../composables/useResource'
 import { breakdown, formatThreshold, originOf, prLabel } from '../lib/defects'
 import { formatInt, formatPercent, formatWeekdayDate } from '../lib/format'
 import DefectsChart from './DefectsChart.vue'
+import FindersBlock from './FindersBlock.vue'
 
 /** Owned by the screen, which also takes the status and the pending items from it. */
 const props = defineProps<{ defects: ResourceHandle<DefectsResponse> }>()
@@ -179,9 +180,13 @@ const percent = (part: number, of: number) => formatPercent((part / of) * 100, 0
               </tfoot>
             </table>
           </div>
+          <FindersBlock :finders="data.finders" :period="data.filters.period" />
         </div>
         <div v-else class="empty">
-          <p>Ningún pull request de coder o qa {{ PERIOD_PHRASE[data.filters.period] }}: no hay cifras por proyecto.</p>
+          <p>
+            Ningún pull request de coder o qa {{ PERIOD_PHRASE[data.filters.period] }}: no hay cifras por proyecto ni de
+            quién encuentra los defectos.
+          </p>
           <!-- Without any pull request in the whole history, a longer period would show nothing either. -->
           <button
             v-if="data.filters.period !== 'all' && AGENTS.some((a) => data!.agents[a].lastDate !== null)"

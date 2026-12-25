@@ -30,14 +30,20 @@ const window = object({ usedPercentage: amount, resetsAt: amount })
 
 const counts = nullable(object({ blocking: amount, important: amount, minor: amount }))
 
-const defectRow = object({
-  date: date(10, /^\d{4}-\d{2}-\d{2}$/),
-  project: name,
-  pr: text(MAX.url, /^https:\/\//i),
-  coder: counts,
-  qa: counts,
-  reconstructed: flag,
-})
+const finders = object({ qa: amount, review: amount, designer: amount, ci: amount, user: amount })
+
+const defectRow = object(
+  {
+    date: date(10, /^\d{4}-\d{2}-\d{2}$/),
+    project: name,
+    pr: text(MAX.url, /^https:\/\//i),
+    coder: counts,
+    qa: counts,
+    reconstructed: flag,
+  },
+  // Missing from an older sender, and from rows that do not say.
+  { foundBy: finders, rounds: amount },
+)
 
 const prose = text(MAX.learningText)
 const projects = list(name, MAX.learningProjects)

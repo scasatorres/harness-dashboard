@@ -58,7 +58,9 @@ export function createDashboard(options: DashboardOptions) {
     overview: async (filters: Filters) => synced(buildOverview(await store.list(), filters)),
     agents: async (filters: Filters) => synced(buildAgents(await store.list(), filters)),
     defects: async (filters: Filters) => synced(buildDefects(await store.defects(), await store.list(), filters, threshold)),
-    learnings: async (filters: Filters) => synced(buildLearnings(await store.learnings(), filters)),
+    // Without the log the lessons still show, without the suggestions that need it.
+    learnings: async (filters: Filters) =>
+      synced(buildLearnings(await store.learnings(), filters, await store.defects().catch(() => null))),
     skills: async (filters: Filters) =>
       synced(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filters)),
     sessions: async (filters: Filters) => synced(buildSessions(await store.list(), filters)),

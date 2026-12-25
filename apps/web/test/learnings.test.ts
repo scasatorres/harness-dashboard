@@ -63,7 +63,7 @@ describe('learnings on the quality screen', () => {
       ]),
     )
     const coder = wrapper.get('[aria-labelledby=lessons-coder]')
-    expect(coder.get('.slotnote').text()).toBe('3 activas de 20.')
+    expect(coder.get('.slotnote').text()).toBe('3 activas de 20. Desde 17 se sugiere podar.')
     expect(coder.findAll('.batch').map((b) => text(b.text()))).toEqual([
       'Añadidas el 1 feb 2020 (1)',
       'Añadidas el 1 ene 2020 (1)',
@@ -79,7 +79,7 @@ describe('learnings on the quality screen', () => {
     await flushPromises()
     const coder = wrapper.get('[aria-labelledby=lessons-coder]')
     expect(coder.findAll('.lesson')).toHaveLength(1)
-    expect(coder.get('.slotnote').text()).toBe('2 activas de 20.')
+    expect(coder.get('.slotnote').text()).toBe('2 activas de 20. Desde 17 se sugiere podar.')
   })
 
   it('lists as pending the active lessons that repeated and the confirmed routes, and opens them', async () => {
