@@ -22,7 +22,8 @@ function connections(text: string) {
   if (!url || !/^postgres(ql)?:$/.test(url.protocol) || !url.hostname || !url.username || !url.password) {
     throw new Error('MIGRATION_DATABASE_URL is not a postgres://user:password@host/database URL.')
   }
-  const ownerPassword = url.password
+  // As written, which is what Terraform hashes: URL would encode some characters.
+  const ownerPassword = /^[^:]+:\/\/[^:@/]+:([^@/]+)@/.exec(owner)?.[1] ?? url.password
   const password = appPassword(ownerPassword)
   url.username = APP_ROLE
   url.password = password
@@ -37,11 +38,11 @@ async function setUpRole(db: Database, password: string) {
     const database = pg.escapeIdentifier(rows[0].database)
     const found = await tx.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [APP_ROLE])
     // By SQL, never through the Neon API: those roles join neon_superuser.
-    // Postgres logs a failed statement: find out first, without the password,
-    // whether this owner may change the role.
-    if (found.rows.length) await tx.exec(`ALTER ROLE ${APP_ROLE} WITH LOGIN`)
+    // Postgres logs a failed statement: create or change the role first without
+    // the password, so that a missing permission fails before it is sent.
+    await tx.exec(found.rows.length ? `ALTER ROLE ${APP_ROLE} WITH LOGIN` : `CREATE ROLE ${APP_ROLE} NOLOGIN`)
     // A role statement takes no parameters; the password needs no escaping.
-    await tx.exec(`${found.rows.length ? 'ALTER' : 'CREATE'} ROLE ${APP_ROLE} WITH LOGIN PASSWORD '${password}'`)
+    await tx.exec(`ALTER ROLE ${APP_ROLE} WITH LOGIN PASSWORD '${password}'`)
     await tx.exec(`
       GRANT USAGE ON SCHEMA ${schema} TO ${APP_ROLE};
       GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ${schema} TO ${APP_ROLE};

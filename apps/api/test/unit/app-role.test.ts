@@ -33,6 +33,14 @@ describe('password of the API role', () => {
     expect(appPassword(OWNER_PASSWORD)).toBe(APP_PASSWORD)
   })
 
+  // Runs everywhere, CI included, where there may be no terraform to evaluate it.
+  it('is derived by the same expression in the Terraform module', () => {
+    const module = readFileSync(join(root, 'infra/modules/database/main.tf'), 'utf8')
+    expect(module).toContain(
+      'app_password = "Hd_${sha256("harness_app:${regex("^[^:]+://[^:@/]+:([^@/]+)@", local.owner_uri)[0]}")}"',
+    )
+  })
+
   it.skipIf(!hasTerraform)('is the same in Terraform, in a URL that keeps host and query', { timeout: 30_000 }, () => {
     const host = 'ep-invented-pooler.example.com/harness?sslmode=require&channel_binding=require'
     expect(terraformAppUri(`postgresql://harness:${OWNER_PASSWORD}@${host}`)).toBe(
@@ -45,19 +53,23 @@ describe('password of the API role', () => {
   })
 })
 
-describe('release with a role the owner may not change', () => {
-  it('fails before any statement that carries the password, which the server would log', async () => {
+describe('release with a role the owner may not create or change', () => {
+  it.each([
+    ['CREATE ROLE', []],
+    ['ALTER ROLE', [{}]],
+  ])('%s fails before any statement that carries the password, which the server would log', async (refused, found) => {
     const statements: string[] = []
     const run = async (sql: string) => {
       statements.push(sql)
-      if (sql.startsWith('ALTER ROLE')) throw new Error('permission denied to alter role')
+      if (sql.startsWith(refused)) throw new Error('permission denied')
+      if (sql.includes('pg_roles')) return { rows: found }
       return { rows: [{ schema: 'public', database: 'harness', name: '001' }] }
     }
     const db = { query: run, exec: run, end: async () => {} }
     const connect = () => ({ ...db, transaction: async (work: (tx: typeof db) => unknown) => work(db) }) as unknown as Database
 
     await expect(release(`postgres://harness:${OWNER_PASSWORD}@example.com/harness`, connect)).rejects.toThrow(/permission denied/)
-    expect(statements.some((sql) => sql.startsWith('ALTER ROLE'))).toBe(true)
+    expect(statements.some((sql) => sql.startsWith(refused))).toBe(true)
     expect(statements.join('\n')).not.toContain(APP_PASSWORD)
   })
 })

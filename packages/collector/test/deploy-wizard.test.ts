@@ -126,7 +126,7 @@ describe.skipIf(!hasJq)('deploy wizard', { timeout: 30_000 }, () => {
     const keys = 'echo "keys:${NEON_API_KEY-}:${VERCEL_API_TOKEN-}" >> "' + log + '"'
     fake('npm', `${keys}
 [[ "$*" != "run db:release" ]] || echo "release:\${MIGRATION_DATABASE_URL-}" >> "${log}"`)
-    fake('gh', `echo "gh-stdin:$(cat)" >> "${log}"`)
+    fake('gh', `[[ "$1" != secret ]] || echo "gh-stdin:$(cat)" >> "${log}"`)
     fake('npx', `${keys}\necho "scope:\${VERCEL_ORG_ID-}:\${VERCEL_PROJECT_ID-}" >> "${log}"`)
     fake('terraform', 'case "$*" in *public_url) printf "https://${TF_VAR_domain:-mi-panel.vercel.app}";; *ingest_token) printf secreto;; esac')
     writeState(project('team_1'), database)
@@ -207,16 +207,24 @@ esac`)
   it('publishes without the secret when it is declined, and says what is left', () => {
     const result = run('n', {}, false, 'n')
     expect(result.status).toBe(0)
-    expect(position('gh ')).toBe(-1)
+    expect(position('gh secret')).toBe(-1)
     expect(published()).toBe(true)
     expect(result.stdout).toContain('el secreto MIGRATION_DATABASE_URL')
+  })
+
+  it('stops before Terraform when gh has no session and the user does not go on', () => {
+    fake('gh', 'exit 1')
+    const result = run('n')
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain('gh auth login')
+    expect(calls().filter((line) => line.startsWith('terraform '))).toEqual([])
   })
 
   it.each([
     ['Neon gives no connection', () => (answers.connection = '{}')],
     ['the state has no database', () => writeState(project('team_1'))],
     ['the release fails', () => fake('npm', '[[ "$*" != "run db:release" ]]')],
-    ['the secret cannot be stored', () => fake('gh', 'exit 1')],
+    ['the secret cannot be stored', () => fake('gh', '[[ "$1" != secret ]]')],
   ])('publishes nothing when %s', (_, breakIt) => {
     breakIt()
     // `run` writes its own fake programs: keep the ones broken here.

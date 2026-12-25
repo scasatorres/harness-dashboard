@@ -365,6 +365,11 @@ for tool in node npm npx jq curl terraform; do
 done
 node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' \
   || { warn "Hace falta Node 22.12 o posterior."; exit 1; }
+# Checked before Terraform changes anything: the secret is stored with gh.
+if ! { command -v gh >/dev/null && gh auth status >/dev/null 2>&1; }; then
+  warn "Sin «gh» con sesión iniciada no puedo guardar el secreto en GitHub (gh auth login)."
+  confirm "¿Sigo? Cuando pregunte por el secreto, responde «n» y guárdalo a mano." || exit 1
+fi
 say "Instalo las dependencias del proyecto."
 npm ci --silent
 
