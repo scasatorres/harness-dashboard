@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { DEFAULT_FILTERS, filters } from '../src/composables/filters'
 import { META } from '../src/composables/meta'
+import { refreshNow } from '../src/composables/useResource'
 import QualityView from '../src/views/QualityView.vue'
 
 // Everything here is invented.
@@ -204,5 +205,20 @@ describe('quality screen', () => {
     await flushPromises()
     expect(wrapper.find('.spend [role=alert]').exists()).toBe(false)
     expect(document.activeElement).toBe(wrapper.get('.spend').element)
+  })
+
+  it('warns by the status and the pending items when a later read fails', async () => {
+    let failing = false
+    const wrapper = await show({ rows: [row(1, 1)], fail: (url) => failing && url.startsWith('/api/defects') })
+    const notice = () => wrapper.findAll('[role=alert]').filter((a) => a.text().includes('pueden estar atrasados'))
+    expect(notice()).toHaveLength(0)
+    failing = true
+    refreshNow()
+    await flushPromises()
+    expect(notice()).toHaveLength(1)
+    failing = false
+    await notice()[0]!.get('button').trigger('click')
+    await flushPromises()
+    expect(notice()).toHaveLength(0)
   })
 })

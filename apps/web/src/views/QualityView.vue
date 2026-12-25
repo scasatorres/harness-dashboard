@@ -23,6 +23,11 @@ const defects = useResource<DefectsResponse>(() => withFilters('/api/defects', f
     <a href="#defects-title" @click.prevent="goTo('defects-title')">Defectos</a>
     <a href="#cost-title" @click.prevent="goTo('cost-title')">Gasto</a>
   </nav>
+  <!-- The status and the pending items keep showing what was last read. -->
+  <div v-if="defects.data.value && defects.error.value" class="notice" role="alert">
+    <strong>El estado y los pendientes pueden estar atrasados:</strong> falló la última lectura.
+    <button type="button" class="link" @click="defects.reload()">Volver a leer</button>
+  </div>
   <div class="attention">
     <QualityStatus :defects="defects" />
     <QualityPending :defects="defects" />
