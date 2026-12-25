@@ -217,8 +217,11 @@ describe('quality screen', () => {
     await flushPromises()
     expect(notice()).toHaveLength(1)
     failing = false
-    await notice()[0]!.get('button').trigger('click')
+    const retry = notice()[0]!.get<HTMLButtonElement>('button')
+    retry.element.focus()
+    await retry.trigger('click')
     await flushPromises()
     expect(notice()).toHaveLength(0)
+    expect(document.activeElement).not.toBe(document.body)
   })
 })
