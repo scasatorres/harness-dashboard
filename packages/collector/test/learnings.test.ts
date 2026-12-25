@@ -159,6 +159,12 @@ describe('collect of the learnings', () => {
     expect((await run()).coder).toEqual({ rows: null, skippedRows: 0, unreadable: true })
   })
 
+  it('gives no rows for a note that did not exist before turning unreadable', async () => {
+    await run()
+    await home.put(CODER, '| Otra | Tabla |\n|---|---|\n')
+    expect((await run()).coder).toEqual({ rows: null, skippedRows: 0, unreadable: true })
+  })
+
   it('drops the damaged entries of what it stored', async () => {
     await home.put(
       '.local/share/harness-dashboard/learnings.json',

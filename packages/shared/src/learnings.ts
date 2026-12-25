@@ -32,7 +32,10 @@ export const noLearnings = (): Learnings => ({
 /** A note that could not be read this time keeps what was read before. */
 export function keepUnread(previous: Learnings | null, next: Learnings): Learnings {
   const keep = <T>(old: LearningNote<T> | undefined, now: LearningNote<T>): LearningNote<T> =>
-    now.rows === null && old?.rows ? { rows: old.rows, skippedRows: old.skippedRows, unreadable: true } : now
+    // An empty list is nothing to keep, and would pass off a note never read as one with no rows.
+    now.rows === null && old?.rows && (old.rows.length > 0 || old.skippedRows > 0)
+      ? { rows: old.rows, skippedRows: old.skippedRows, unreadable: true }
+      : now
   return {
     coder: keep(previous?.coder, next.coder),
     qa: keep(previous?.qa, next.qa),

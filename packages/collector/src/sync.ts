@@ -125,7 +125,7 @@ async function pending(config: Config, state: SyncState): Promise<Item[]> {
   const stored = await readStoredLearnings(config.dataDir)
   if (stored) {
     const learnings = toCloudLearnings(stored)
-    const something = Object.values(learnings).some((n) => n.rows?.length !== 0 || n.skippedRows > 0)
+    const something = Object.values(learnings).some((n) => n.rows?.length !== 0 || n.skippedRows > 0 || n.unreadable)
     // Emptied notes still have to replace those the server holds.
     if (something || state.learnings !== null) {
       add('learnings', 'learnings', learnings, (h) => h === state.learnings)

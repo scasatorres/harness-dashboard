@@ -63,4 +63,14 @@ describe('learnings sent to the cloud', () => {
     expect(await run(cloud.url)).toMatchObject({ learnings: false })
     expect(sentLearnings(cloud.bodies)).toHaveLength(0)
   })
+
+  it('tell of a first note that cannot be read, with nothing sent before', async () => {
+    home = await tempHome()
+    const cloud = await capture()
+    await run(cloud.url)
+    expect(sentLearnings(cloud.bodies)).toHaveLength(0)
+    await home.put('vault/Aprendizajes/Agentes/qa.md', '| Otra | Tabla |\n|---|---|\n')
+    await run(cloud.url)
+    expect(sentLearnings(cloud.bodies)).toMatchObject([{ qa: { rows: null, unreadable: true } }])
+  })
 })
