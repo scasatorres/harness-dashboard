@@ -21,6 +21,7 @@
   .defects .band { fill: color-mix(in srgb, var(--ink) 9%, transparent); }
   .defects .limit { stroke: var(--control); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
   .defects .avg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .defects .avg-dot { fill: var(--accent); stroke: none; }
   .defects .pt { fill: var(--ink); stroke: none; }
   .defects .pt.rebuilt { fill: var(--bg); stroke: var(--ink); stroke-width: 1.3; }
   .defects .guide { stroke: var(--ink); stroke-width: 1; }

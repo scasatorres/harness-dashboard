@@ -61,7 +61,7 @@ export function buildDefects(log: DefectLog, filters: Filters, threshold: number
     .filter((r) => filters.project === null || r.project === filters.project)
     .sort((a, b) => a.date.localeCompare(b.date))
   const from = periodStart(filters.period, now)
-  let top = 4
+  let top = Math.max(4, Math.ceil(threshold))
   const of = (agent: DefectAgent): AgentDefects => {
     const series = defectSeries(history, agent)
     for (const p of series) top = Math.max(top, seriousDefects(p.counts))

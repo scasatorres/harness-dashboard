@@ -25,7 +25,16 @@ const status = computed(() => props.defects.status)
 
 /** Null follows the latest pull request. */
 const chosen = ref<string | null>(null)
-const keys = computed(() => points.value.map((p) => `${p.date} ${p.pr}`))
+/** A pull request logged twice is still two points. */
+const keys = computed(() => {
+  const seen = new Map<string, number>()
+  return points.value.map((p) => {
+    const key = `${p.date} ${p.pr}`
+    const times = seen.get(key) ?? 0
+    seen.set(key, times + 1)
+    return `${key} ${times}`
+  })
+})
 const selected = computed(() => {
   const found = chosen.value === null ? -1 : keys.value.indexOf(chosen.value)
   return found >= 0 ? found : points.value.length - 1
@@ -61,9 +70,12 @@ const diamond = computed(() => {
   return `M0 ${-r}L${r} 0L0 ${r}L${-r} 0Z`
 })
 const ticks = computed(() => Array.from({ length: props.max / 2 + 1 }, (_, i) => i * 2))
-const averageLine = computed(() =>
-  points.value.flatMap((p, i) => (p.average === null ? [] : [`${x(i)},${props.max - p.average}`])).join(' '),
+const averages = computed(() =>
+  points.value.flatMap((p, i) => (p.average === null ? [] : [{ i, value: p.average }])),
 )
+const averageLine = computed(() => averages.value.map((a) => `${x(a.i)},${props.max - a.value}`).join(' '))
+/** A single average has no line to draw: it gets a dot. */
+const loneAverage = computed(() => (averages.value.length === 1 ? averages.value[0]! : null))
 </script>
 
 <template>
@@ -114,6 +126,7 @@ const averageLine = computed(() =>
           <svg :viewBox="`0 0 100 ${max}`" preserveAspectRatio="none" width="100%" height="100%" class="at">
             <polyline class="avg" :points="averageLine" vector-effect="non-scaling-stroke" />
           </svg>
+          <circle v-if="loneAverage" class="avg-dot" :cx="`${x(loneAverage.i)}%`" :cy="`${y(loneAverage.value)}%`" r="3" />
           <circle class="ring" :cx="`${x(selected)}%`" :cy="`${y(seriousDefects(point.counts))}%`" :r="radius + 4" />
         </svg>
         <ol

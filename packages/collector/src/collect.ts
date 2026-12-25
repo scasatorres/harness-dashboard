@@ -99,7 +99,9 @@ export async function collect(config: Config): Promise<CollectResult> {
 
   const catalog = await readInstalledCatalog(config.claudeDir)
   await writeIfChanged(join(config.dataDir, 'catalog.json'), JSON.stringify(catalog))
-  await writeIfChanged(join(config.dataDir, 'defects.json'), JSON.stringify(await readDefectNote(config.defectsFile)))
+  const defects = await readDefectNote(config.defectsFile)
+  // A note that cannot be read right now does not erase the last one read.
+  if (defects) await writeIfChanged(join(config.dataDir, 'defects.json'), JSON.stringify(defects))
   const skillNames = new Set(catalog.skills)
 
   const summaries = new Map((await readSummaries(config.dataDir)).map((s) => [s.id, s]))

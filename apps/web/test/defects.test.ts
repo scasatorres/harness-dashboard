@@ -64,6 +64,22 @@ describe('defects section', () => {
     expect(wrapper.get('table').text()).toContain('jue, 2 ene 2020')
   })
 
+  it('can walk past a pull request logged twice', async () => {
+    const wrapper = await show([row(1, 1), row(1, 2), row(2, 0)])
+    const coder = wrapper.findAll('.agent')[0]!
+    const bars = coder.findAll('.hits button')
+    await bars[0]!.trigger('click')
+    const next = coder.get('.step.next')
+    await next.trigger('click')
+    await next.trigger('click')
+    expect(bars.map((b) => b.attributes('aria-pressed'))).toEqual(['false', 'false', 'true'])
+  })
+
+  it('draws the average of exactly ten pull requests', async () => {
+    const wrapper = await show(Array.from({ length: 10 }, (_, i) => row(i + 1, 1)))
+    expect(wrapper.findAll('.agent')[0]!.findAll('circle.avg-dot')).toHaveLength(1)
+  })
+
   it('fails on its own, with a retry', async () => {
     const wrapper = await show([], { fail: () => true })
     expect(wrapper.get('[role=alert]').text()).toContain('No se han podido leer los defectos')

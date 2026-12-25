@@ -61,7 +61,7 @@ export function parseDefects(markdown: string): DefectLog {
   }
   if (start < 0) return log
 
-  // A blank line left by hand does not hide the rows after it, as long as they start with a pipe.
+  // A blank line left by hand does not hide the rows after it, whether or not they start with a pipe.
   let interrupted = false
   for (let i = start; i < lines.length; i++) {
     const line = lines[i]!.trim()
@@ -69,7 +69,7 @@ export function parseDefects(markdown: string): DefectLog {
       interrupted = true
       continue
     }
-    if (line.startsWith('#') || /^(```|~~~)/.test(line) || (interrupted && !line.startsWith('|'))) break
+    if (line.startsWith('#') || /^(```|~~~)/.test(line) || (interrupted && !line.startsWith('|') && cellsOf(line).length < 3)) break
     // Another table starts here.
     if (interrupted && isDelimiter(lines[i + 1] ?? '')) break
     const row = rowOf(line)
@@ -79,7 +79,12 @@ export function parseDefects(markdown: string): DefectLog {
   return log
 }
 
-/** A missing note means no rows. */
-export async function readDefectNote(path: string): Promise<DefectLog> {
-  return parseDefects(await readFile(path, 'utf8').catch(() => ''))
+/** A missing note means no rows; null means it could not be read. */
+export async function readDefectNote(path: string): Promise<DefectLog | null> {
+  try {
+    return parseDefects(await readFile(path, 'utf8'))
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    return code === 'ENOENT' || code === 'ENOTDIR' ? parseDefects('') : null
+  }
 }

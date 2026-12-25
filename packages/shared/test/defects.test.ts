@@ -107,3 +107,8 @@ describe('filters', () => {
     expect(build([row(1, 5)]).scaleMax).toBe(6)
   })
 })
+
+it('keeps a threshold above every point inside the scale', () => {
+  const filters = { period: 'all', project: null, includeTests: false } as const
+  expect(buildDefects({ rows: [], skippedRows: 0 }, filters, 7.5).scaleMax).toBe(8)
+})

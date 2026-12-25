@@ -1,4 +1,4 @@
-import { readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collect, loadConfig, readDefects } from '../src'
@@ -67,6 +67,23 @@ describe('defect note', () => {
     expect((await collected()).rows).toHaveLength(1)
     await rm(file)
     expect(await collected()).toEqual(none)
+  })
+
+  it('reads or counts rows without a leading pipe after a blank line', async () => {
+    const bare = `2026-12-02 | demo | ${URL}/2 | 0/1/0 | — | anotada`
+    await home.put(NOTE, `${HEAD}| 2026-12-01 | demo | ${URL}/1 | 0/1/0 | — | anotada |\n\n${bare}\n${bare.replace('0/1/0', '1')}\n`)
+    const log = await collected()
+    expect(log.rows).toHaveLength(2)
+    expect(log.skippedRows).toBe(1)
+  })
+
+  it('keeps what it had when the note cannot be read', async () => {
+    const file = await home.put(NOTE, `${HEAD}| 2026-12-01 | demo | ${URL}/1 | 0/1/0 | — | anotada |\n`)
+    expect((await collected()).rows).toHaveLength(1)
+    // A folder in its place cannot be read, and is not a missing note.
+    await rm(file)
+    await mkdir(file)
+    expect((await collected()).rows).toHaveLength(1)
   })
 
   it('is looked for in the harness folder without a vault', async () => {
