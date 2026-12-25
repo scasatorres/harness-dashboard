@@ -107,6 +107,8 @@ The same application can be served with a Postgres database and receive the data
 
 Reading the figures requires signing in with Google, and only one address gets in. To deploy your own on Vercel and Neon with Terraform, follow [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md) (written in Spanish); the Docker image works anywhere else.
 
+The Vercel firewall limits each IP to 100 requests per minute to `/api` and answers 429 to the rest; the static web does not count. The rule lives in [Terraform](infra/modules/app/main.tf): it is applied by running the deploy wizard, not by CI.
+
 ### What leaves your machine
 
 Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue, the quota readings and the defect log (date, project, PR link, numbers of defects, who found the serious ones of `coder`, review rounds, whether the row was reconstructed and how many rows cannot be read) and the learnings (the text of the lessons and routes, their scope, result, times, project names, dates and state, and how many rows or notes cannot be read). Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation, and lessons and routes are free text: they may mention what you talked about.

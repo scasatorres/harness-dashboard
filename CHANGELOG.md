@@ -2,6 +2,17 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.17.0 - 2026-12-25
+
+### Novedades
+
+- El cortafuegos de Vercel limita cada IP a 100 peticiones por minuto a `/api` y responde 429 a las que sobran. La web estática no cuenta, y un 429 no cierra la sesión ni pierde datos del envío.
+
+### Qué tienes que hacer
+
+- Si tienes copia en la nube, ejecuta `./scripts/deploy-wizard.sh` después de fusionar: aplica la regla, y el CI no lo hace.
+- Si creaste reglas o bloqueos a mano en el cortafuegos de Vercel, apúntalos antes: Terraform los sobrescribe.
+
 ## 0.16.0 - 2026-12-25
 
 ### Novedades

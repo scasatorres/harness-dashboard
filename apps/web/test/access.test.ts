@@ -185,6 +185,51 @@ describe('access to the deployed copy', () => {
     app.unmount()
   })
 
+  // The firewall answers for the app when an address asks too much: no JSON.
+  const limited = () => new Response('<!doctype html><title>Too Many Requests</title>', { status: 429 })
+
+  it('stays signed in when the firewall limits the requests', async () => {
+    signedIn = true
+    const { app } = await open()
+    answer = () => limited()
+    await refresh(app).trigger('click')
+    await settle()
+    expect(session.status).toBe('signed-in')
+    expect(session.reason).toBeNull()
+    expect(app.find('nav').exists()).toBe(true)
+
+    await signOutOption(app).trigger('click')
+    await settle()
+    expect(session.status).toBe('signed-in')
+    expect(app.get('[role="alert"].signout-failed').text()).toContain('No se ha podido cerrar la sesión.')
+    app.unmount()
+  })
+
+  it('does not take a limited sign-in for a rejected account', async () => {
+    answer = (method) => (method === 'POST' ? limited() : undefined)
+    const { app } = await open()
+    google({ credential: 'invented' })
+    await settle()
+    expect(app.get('h1').text()).toBe('Entra para ver tu panel')
+    expect(app.get('[role="alert"]').text()).toContain('No se ha podido iniciar la sesión.')
+    app.unmount()
+  })
+
+  it('does not ask to sign in when the session check is limited', async () => {
+    signedIn = true
+    Object.defineProperty(window.location, 'hostname', { value: 'panel.example.com', configurable: true })
+    answer = () => limited()
+    const { app } = await open()
+    expect(session.status).toBe('unreachable')
+    expect(app.text()).not.toContain('Botón de Google')
+
+    answer = () => undefined
+    await app.get('main button.btn').trigger('click')
+    await settle()
+    expect(session.status).toBe('signed-in')
+    app.unmount()
+  })
+
   it('has no refresh button when the panel cannot be reached', async () => {
     answer = () => json({}, 500)
     Object.defineProperty(window.location, 'hostname', { value: 'panel.example.com', configurable: true })

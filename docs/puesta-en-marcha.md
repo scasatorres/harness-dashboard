@@ -74,6 +74,12 @@ Crea el proyecto de Neon, el de Vercel y sus variables, con un token de envío y
 
 Haz copia del archivo de estado en un sitio seguro. Si lo pierdes, hay que importar los recursos (`terraform import`).
 
+### Límite de peticiones
+
+Terraform crea en el cortafuegos de Vercel una sola regla: más de 100 peticiones en un minuto a `/api` desde una misma IP reciben un 429 hasta que acaba el minuto. La web estática no cuenta. Si un envío topa con el límite, lo pendiente sale en el siguiente. La regla se aplica con `terraform apply` (lo ejecuta el asistente), no desde el CI.
+
+Esa configuración es la del cortafuegos entero: **al aplicarla, Terraform sobrescribe lo que hayas creado a mano** en el panel de Vercel (reglas, bloqueos de IP o conjuntos gestionados). El plan gratuito solo admite una regla de este tipo por proyecto.
+
 ## 5. Despliegue
 
 ```sh

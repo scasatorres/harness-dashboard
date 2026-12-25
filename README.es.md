@@ -107,6 +107,8 @@ La misma aplicación puede servirse con una base Postgres y recibir los datos de
 
 Para leer las cifras hay que entrar con Google, y solo entra un correo. Para desplegar la tuya en Vercel y Neon con Terraform, sigue [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md); la imagen de Docker sirve para cualquier otro sitio.
 
+El cortafuegos de Vercel limita cada IP a 100 peticiones por minuto a `/api` y responde 429 a las que sobran; la web estática no cuenta. La regla es de [Terraform](infra/modules/app/main.tf): se aplica ejecutando el asistente de despliegue, no desde el CI.
+
 ### Qué sale de tu equipo
 
 Cifras por sesión, nombres de proyecto, agente, modelo y skill, fechas, títulos de sesión, enlaces de PR, el catálogo de skills, las lecturas de cuota y el registro de defectos (fecha, proyecto, enlace del pull request, número de defectos, quién encontró los graves de `coder`, rondas de revisión, si la fila es reconstruida y cuántas filas no se pueden leer) y los aprendizajes (el texto de las lecciones y rutas, su ámbito, resultado, veces, nombres de proyecto, fechas y estado, y cuántas filas o notas no se pueden leer). Nunca informes, mensajes, código, rutas ni identificadores de mensajes o de registros; sí el identificador de cada sesión, que sirve para no duplicarla. Los títulos salen de la conversación, y las lecciones y rutas son texto libre: pueden mencionar lo que hablaste.
