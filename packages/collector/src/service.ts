@@ -5,6 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { loadConfig } from './config'
+import { copyPath, isCopy } from './self-update'
 import { ensurePrivateDir, writeAtomic } from './storage'
 import { SyncError, loadSyncTarget } from './sync'
 
@@ -27,6 +28,8 @@ export interface ServiceOptions {
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   uid?: number
+  /** The folder of the code the agent runs. */
+  repository?: string
   /** Runs `launchctl`; rejects when it fails. */
   launchctl?: (args: string[]) => Promise<unknown>
   /** Pause between attempts to load the service, in milliseconds. */
@@ -50,8 +53,20 @@ function settings({ env = process.env, platform = process.platform, uid = proces
 const xml = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const string = (s: string) => `<string>${xml(s)}</string>`
 
-function plistOf(env: Record<string, string>, logFile: string): string {
-  const script = join(REPOSITORY, 'packages/collector/src/sync-cli.ts')
+/**
+ * The dedicated copy replaces its own folder when it updates. A run cut short
+ * half way leaves only the previous one, so the agent puts it back before
+ * entering it, and cannot have it as its working directory.
+ */
+const RECOVER = '[ -d "$0" ] || mv "$0.old" "$0"; cd "$0" && exec "$@"'
+
+function plistOf(env: Record<string, string>, logFile: string, repository: string, dataDir?: string): string {
+  const script = join(repository, 'packages/collector/src/service-run.ts')
+  const command = [process.execPath, '--import', 'tsx', script]
+  // `dataDir` is given only for the dedicated copy.
+  const args = dataDir ? ['/bin/sh', '-c', RECOVER, repository, ...command] : command
+  // launchd's own PATH has neither node nor npm; git is in the rest of it.
+  env = { ...env, PATH: `${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin` }
   const variables = Object.entries(env).map(([key, value]) => `    <key>${key}</key>${string(value)}`)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -60,9 +75,9 @@ function plistOf(env: Record<string, string>, logFile: string): string {
   <key>Label</key>${string(SERVICE_LABEL)}
   <key>ProgramArguments</key>
   <array>
-    ${[process.execPath, '--import', 'tsx', script, '--quiet'].map(string).join('\n    ')}
+    ${args.map(string).join('\n    ')}
   </array>
-  <key>WorkingDirectory</key>${string(REPOSITORY)}
+  <key>WorkingDirectory</key>${string(dataDir ?? repository)}
   <key>EnvironmentVariables</key>
   <dict>
 ${variables.join('\n')}
@@ -105,7 +120,10 @@ export async function installService(options: ServiceOptions = {}): Promise<Inst
   await ensurePrivateDir(config.dataDir)
   const logFile = join(config.dataDir, 'service.log')
   await mkdir(dirname(plist), { recursive: true })
-  const content = plistOf(variables, logFile)
+  const repository = options.repository ?? REPOSITORY
+  const content = (await isCopy(repository, config.dataDir))
+    ? plistOf(variables, logFile, copyPath(config.dataDir), config.dataDir)
+    : plistOf(variables, logFile, repository)
   if ((await readFile(plist, 'utf8').catch(() => null)) !== content) await writeAtomic(plist, content, 0o600)
 
   // Loaded or not before, it ends loaded with what the file says now.
