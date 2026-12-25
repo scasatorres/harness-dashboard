@@ -230,6 +230,24 @@ prepare_database() {
   fi
 }
 
+# Installing from here would point at this folder a service that runs from its own
+# copy, which updates itself: that one is left alone.
+offer_service() {
+  local plist="$HOME/Library/LaunchAgents/com.harness-dashboard.sync.plist"
+  local script=/packages/collector/src/service-run.ts copy
+  copy=$(sed -n "s|.*<string>\(.*/app\)$script</string>.*|\1|p" "$plist" 2>/dev/null || true)
+  if [[ -n "$copy" && "$copy" != "$REPO" ]]; then
+    say "El envío automático ya corre desde su copia propia ($copy): no lo toco."
+    grep -qF "<string>$PUBLIC_URL</string>" "$plist" \
+      || SKIPPED+=("La dirección ha cambiado: cd \"$copy\" && HARNESS_DASHBOARD_SYNC_URL=$PUBLIC_URL npm run service:install")
+  else
+    say "Instala un agente de launchd que recoge y envía cada 15 minutos, también tras reiniciar."
+    note "Para quitarlo: npm run service:uninstall"
+    if confirm "¿Lo activo?"; then npm run service:install; else note "Más tarde: npm run service:install"; fi
+  fi
+  pause
+}
+
 # Points the Vercel CLI at the project Terraform created, whatever scope the CLI
 # login has. Sets VERCEL_QUERY for later API calls.
 pin_vercel_project() {
@@ -467,10 +485,7 @@ if confirm "¿Envío ahora las cifras y los títulos de tus sesiones a $PUBLIC_U
   pause
 
   stage "Envío automático cada 15 minutos"
-  say "Instala un agente de launchd que recoge y envía cada 15 minutos, también tras reiniciar."
-  note "Para quitarlo: npm run service:uninstall"
-  if confirm "¿Lo activo?"; then npm run service:install; else note "Más tarde: npm run service:install"; fi
-  pause
+  offer_service
 else
   SKIPPED+=("Primer envío: npm run sync" "Envío automático: npm run service:install")
 fi

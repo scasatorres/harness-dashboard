@@ -138,7 +138,7 @@ npm run sync
 npm run service:install   # recoge y envía cada 15 minutos, también tras reiniciar
 ```
 
-El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashboard.sync.plist`). Su registro, `service.log`, está en la carpeta de datos. El token no se copia al agente: se lee del archivo en cada envío. Repite `service:install` si mueves el repositorio, cambias de versión de Node o cambias la dirección. Para quitarlo, `npm run service:uninstall`. Para que el servicio se actualice solo, instálalo desde su copia propia: ver «Envío automático» en el [README](../README.es.md).
+El servicio es un agente de `launchd` (`~/Library/LaunchAgents/com.harness-dashboard.sync.plist`). Su registro, `service.log`, está en la carpeta de datos. El token no se copia al agente: se lee del archivo en cada envío. Repite `service:install` si mueves el repositorio, cambias de versión de Node o cambias la dirección. Para quitarlo, `npm run service:uninstall`. Para que el servicio se actualice solo, instálalo desde su copia propia: ver «Envío automático» en el [README](../README.es.md). El asistente no toca un servicio instalado así.
 
 ## Publicar al fusionar
 

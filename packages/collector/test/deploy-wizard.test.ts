@@ -175,6 +175,42 @@ esac`)
     expect(readFileSync(repoEnv(), 'utf8')).toBe("HARNESS_DASHBOARD_SYNC_URL='https://mi-panel.vercel.app'\n")
   })
 
+  /** An installed service that runs the code of `folder` and sends to `url`. */
+  function installed(folder: string, url: string) {
+    const agents = join(root, 'home/Library/LaunchAgents')
+    mkdirSync(agents, { recursive: true })
+    writeFileSync(
+      join(agents, 'com.harness-dashboard.sync.plist'),
+      `<string>${folder}/packages/collector/src/service-run.ts</string>\n<string>${url}</string>\n`,
+    )
+  }
+  const ownCopy = () => join(root, 'home/.local/share/harness-dashboard/app')
+
+  it('leaves alone a service that runs from its own copy', () => {
+    installed(ownCopy(), 'https://mi-panel.vercel.app')
+    const result = run('s')
+    expect(result.status).toBe(0)
+    expect(calls()).not.toContain('npm run service:install')
+    expect(result.stdout).toContain('copia propia')
+    expect(result.stdout).not.toContain('Falta por hacer a mano')
+  })
+
+  it('says how to reinstall it from the copy when the address has changed', () => {
+    installed(ownCopy(), 'https://otro-panel.vercel.app')
+    const result = run('s')
+    expect(result.status).toBe(0)
+    expect(calls()).not.toContain('npm run service:install')
+    expect(result.stdout).toContain(
+      `cd "${ownCopy()}" && HARNESS_DASHBOARD_SYNC_URL=https://mi-panel.vercel.app npm run service:install`,
+    )
+  })
+
+  it('installs again a service that runs from this repository', () => {
+    installed(join(root, 'repo'), 'https://mi-panel.vercel.app')
+    expect(run('s').status).toBe(0)
+    expect(calls()).toContain('npm run service:install')
+  })
+
   const published = () => calls().includes('npx --yes vercel@69.8.0 deploy --prod')
   const position = (line: string) => calls().findIndex((call) => call.startsWith(line))
 

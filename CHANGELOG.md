@@ -2,6 +2,12 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.18.1 - 2026-12-25
+
+### Arreglos
+
+- El asistente ya no reinstala desde el repositorio un envío automático que corre desde su copia propia, así que sigue actualizándose solo.
+
 ## 0.18.0 - 2026-12-25
 
 ### Novedades
