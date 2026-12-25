@@ -12,7 +12,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 ### Qué tienes que hacer
 
-- Una sola vez, en la copia: `git pull --ff-only && npm ci && npm run service:install`.
+- Una sola vez, en la copia, con la dirección de tu panel: `git pull --ff-only && npm ci && HARNESS_DASHBOARD_SYNC_URL=https://tu-panel.example.com npm run service:install`. Añade las demás variables que usaras al instalar el servicio.
 - Si todavía no tienes copia, créala como explica el README.
 
 ## 0.12.0 - 2026-12-25

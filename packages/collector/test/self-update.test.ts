@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reasonOf, updateCopy } from '../src/self-update'
+import { installEnv, reasonOf, updateCopy } from '../src/self-update'
 
 // A temporary origin that git reaches as if it were on GitHub; npm and fetch are fakes.
 const run = promisify(execFile)
@@ -178,6 +178,13 @@ describe('updateCopy', () => {
   })
 })
 
+describe('installEnv', () => {
+  it('keeps the settings and token of the panel away from install scripts', () => {
+    const env = installEnv({ HOME: '/home/x', HARNESS_DASHBOARD_INGEST_TOKEN: 'invented', HARNESS_DASHBOARD_SYNC_URL: 'u', GIT_DIR: 'd' })
+    expect(env).toEqual({ HOME: '/home/x' })
+  })
+})
+
 describe('reasonOf', () => {
   const warnings = Array.from({ length: 30 }, (_, i) => `npm warn deprecated invented-${i}`).join('\n')
 
@@ -185,6 +192,12 @@ describe('reasonOf', () => {
     expect(reasonOf(new Error(`Command failed: npm ci\n${warnings}\nnpm error code ENOTFOUND\n`))).toBe(
       'Command failed: npm ci npm error code ENOTFOUND',
     )
+  })
+
+  it('hides the credentials of an address', () => {
+    const reason = reasonOf(new Error('Command failed: git clone https://someone:invented@github.com/o/r.git next\nfatal: no\n'))
+    expect(reason).toContain('https://***@github.com/o/r.git')
+    expect(reason).not.toContain('invented')
   })
 
   it('keeps the end when no line says why', () => {

@@ -159,7 +159,7 @@ npm ci
 HARNESS_DASHBOARD_SYNC_URL=https://tu-panel.example.com npm run service:install
 ```
 
-**Desde entonces, lo que se fusione en `main` se ejecuta en tu Mac sin que nadie lo lance, dependencias incluidas.** Antes de cada envío, la copia se compara con `main` de su `origin`, que tiene que estar en GitHub. Si hay un commit nuevo y su job `deploy` ha terminado bien, la versión nueva se clona aparte, se instala con `npm ci` y sustituye a la anterior; solo se conserva el archivo `.env`, así que no edites nada más ahí. Sin ese resultado (pendiente, fallido u omitido, como en un fork sin despliegue configurado) no se actualiza. Si algo falla, envía con la versión anterior y dice por qué en `service.log`. Con `HARNESS_DASHBOARD_DATA_DIR`, la copia es `app` dentro de esa carpeta. El agente de `launchd` no se reescribe solo: repite `service:install` si una versión lo pide.
+**Desde entonces, lo que se fusione en `main` se ejecuta en tu Mac sin que nadie lo lance, dependencias incluidas.** Antes de cada envío, la copia se compara con `main` de su `origin`, que tiene que ser un repositorio público de GitHub: la consulta no usa token. Si hay un commit nuevo y su job `deploy` ha terminado bien, la versión nueva se clona aparte, se instala con `npm ci` y sustituye a la anterior; solo se conserva el archivo `.env`, así que no edites nada más ahí. Sin ese resultado (pendiente, fallido u omitido, como en un fork sin despliegue configurado) no se actualiza. Si algo falla, envía con la versión anterior y dice por qué en `service.log`. Con `HARNESS_DASHBOARD_DATA_DIR`, la copia es `app` dentro de esa carpeta. El agente de `launchd` no se reescribe solo: repite `service:install` si una versión lo pide.
 
 ## Dónde están los datos
 

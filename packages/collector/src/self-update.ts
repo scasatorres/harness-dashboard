@@ -53,11 +53,18 @@ export function ownRepositoryEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.P
   return Object.fromEntries(Object.entries(env).filter(([key]) => !GIT_LOCATION.includes(key)))
 }
 
+/** The environment of `npm ci`: its install scripts get neither the token nor the settings of the panel. */
+export function installEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(ownRepositoryEnv(env)).filter(([key]) => !key.startsWith('HARNESS_DASHBOARD_')))
+}
+
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max / 2)}… ${s.slice(-max / 2)}` : s)
 
 /** Why it failed, on one line: what was run and the lines that explain it, else the last ones. */
 export function reasonOf(error: unknown): string {
   const [first = '', ...rest] = (error as Error).message
+    // An address may carry credentials, and this ends in a log.
+    .replace(/(\/\/)[^/\s@]+@/g, '$1***@')
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
@@ -69,7 +76,7 @@ const runNpm = (args: string[], cwd: string) => {
   const bin = dirname(process.execPath)
   return run(join(bin, 'npm'), args, {
     cwd,
-    env: { ...ownRepositoryEnv(), PATH: [bin, process.env.PATH].join(delimiter) },
+    env: { ...installEnv(), PATH: [bin, process.env.PATH].join(delimiter) },
     timeout: NPM_TIMEOUT,
     maxBuffer: 16 * 1024 * 1024,
   })
