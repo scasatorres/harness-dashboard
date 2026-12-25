@@ -3,6 +3,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installService } from '../src/service'
 
 const script = resolve(import.meta.dirname, '../../../scripts/deploy-wizard.sh')
 const hasJq = spawnSync('jq', ['--version']).status === 0
@@ -175,19 +176,25 @@ esac`)
     expect(readFileSync(repoEnv(), 'utf8')).toBe("HARNESS_DASHBOARD_SYNC_URL='https://mi-panel.vercel.app'\n")
   })
 
-  /** An installed service that runs the code of `folder` and sends to `url`. */
-  function installed(folder: string, url: string) {
-    const agents = join(root, 'home/Library/LaunchAgents')
-    mkdirSync(agents, { recursive: true })
-    writeFileSync(
-      join(agents, 'com.harness-dashboard.sync.plist'),
-      `<string>${folder}/packages/collector/src/service-run.ts</string>\n<string>${url}</string>\n`,
-    )
+  /** The service as `service:install` writes it, run from `folder`. */
+  async function installed(folder: string, url: string, extra: Record<string, string> = {}) {
+    // Invented: installing asks for a token.
+    const token = join(root, 'ingest-token')
+    writeFileSync(token, 'invented-'.repeat(5), { mode: 0o600 })
+    await installService({
+      env: { HOME: join(root, 'home'), HARNESS_DASHBOARD_SYNC_URL: url, HARNESS_DASHBOARD_INGEST_TOKEN_FILE: token, ...extra },
+      platform: 'darwin', uid: 501, repository: folder, launchctl: async () => {},
+    })
   }
-  const ownCopy = () => join(root, 'home/.local/share/harness-dashboard/app')
+  /** The dedicated copy, in the default data folder. */
+  function ownCopy() {
+    const app = join(root, 'home/.local/share/harness-dashboard/app')
+    mkdirSync(app, { recursive: true })
+    return app
+  }
 
-  it('leaves alone a service that runs from its own copy', () => {
-    installed(ownCopy(), 'https://mi-panel.vercel.app')
+  it('leaves alone a service that runs from its own copy', async () => {
+    await installed(ownCopy(), 'https://mi-panel.vercel.app')
     const result = run('s')
     expect(result.status).toBe(0)
     expect(calls()).not.toContain('npm run service:install')
@@ -195,18 +202,20 @@ esac`)
     expect(result.stdout).not.toContain('Falta por hacer a mano')
   })
 
-  it('says how to reinstall it from the copy when the address has changed', () => {
-    installed(ownCopy(), 'https://otro-panel.vercel.app')
-    const result = run('s')
+  it.each(['s', 'n'])('says how to reinstall it from the copy when the address has changed (send: %s)', async (sync) => {
+    await installed(ownCopy(), 'https://otro-panel.vercel.app', { HARNESS_DASHBOARD_DIGEST: 'off' })
+    const result = run(sync)
     expect(result.status).toBe(0)
     expect(calls()).not.toContain('npm run service:install')
     expect(result.stdout).toContain(
-      `cd "${ownCopy()}" && HARNESS_DASHBOARD_SYNC_URL=https://mi-panel.vercel.app npm run service:install`,
+      `cd "${ownCopy()}" && HARNESS_DASHBOARD_INGEST_TOKEN_FILE="${join(root, 'ingest-token')}" HARNESS_DASHBOARD_DIGEST="off" HARNESS_DASHBOARD_SYNC_URL=https://mi-panel.vercel.app npm run service:install`,
     )
+    expect(result.stdout).not.toContain('Envío automático: npm run service:install')
   })
 
-  it('installs again a service that runs from this repository', () => {
-    installed(join(root, 'repo'), 'https://mi-panel.vercel.app')
+  it('installs again a service of a clone that is not a dedicated copy, whatever its name', async () => {
+    mkdirSync(join(root, 'app'))
+    await installed(join(root, 'app'), 'https://mi-panel.vercel.app')
     expect(run('s').status).toBe(0)
     expect(calls()).toContain('npm run service:install')
   })
