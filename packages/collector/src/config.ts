@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_STABLE_DEFECTS_PER_PR } from '@harness-dashboard/shared'
+import type { LearningsFiles } from './learnings'
 
 export interface Config {
   home: string
@@ -15,6 +16,8 @@ export interface Config {
   /** The table of defects per pull request that the harness writes. */
   defectsFile: string
   stableDefectsPerPr: number
+  /** The lessons of coder and qa and the routes of the router, which the harness writes too. */
+  learningsFiles: LearningsFiles
 }
 
 const PROJECT_CONFIG = fileURLToPath(new URL('../../../config.json', import.meta.url))
@@ -60,5 +63,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const defectsFile = vaultDir
     ? join(vaultDir, 'Aprendizajes/Agentes/Defectos.md')
     : join(home, '.config/claude-harness/agentes/Defectos.md')
-  return { home, claudeDir, dataDir, vaultDir, digestFile, mandatorySkills, defectsFile, stableDefectsPerPr }
+  const learnings = vaultDir ? join(vaultDir, 'Aprendizajes') : join(home, '.config/claude-harness')
+  const agents = join(learnings, vaultDir ? 'Agentes' : 'agentes')
+  const learningsFiles = {
+    coder: join(agents, 'coder.md'),
+    qa: join(agents, 'qa.md'),
+    routes: join(learnings, 'Enrutado.md'),
+  }
+  return { home, claudeDir, dataDir, vaultDir, digestFile, mandatorySkills, defectsFile, stableDefectsPerPr, learningsFiles }
 }

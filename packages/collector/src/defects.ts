@@ -1,30 +1,16 @@
-import { readFile } from 'node:fs/promises'
 import type { DefectCounts, DefectLog, DefectRow } from '@harness-dashboard/shared'
+import { cellsOf, isDate, readNote, readTable } from './table'
 
 const HEADER = 'fecha|proyecto|pr|coder|qa|origen'
+/** With who found each defect and the review rounds, which are not read yet. */
+const LONG_HEADER = 'fecha|proyecto|pr|coder|qa|halla|rondas|origen'
 const DID_NOT_WORK = '—'
-
-function cellsOf(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, '')
-    .replace(/(?<!\\)\|$/, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => cell.replaceAll('\\|', '|').trim())
-}
-
-const isDelimiter = (line: string) => line.includes('-') && cellsOf(line).every((c) => /^:?-+:?$/.test(c))
 
 /** Undefined when the cell is not valid. */
 function countsOf(cell: string): DefectCounts | null | undefined {
   if (cell === DID_NOT_WORK) return null
   const match = /^(\d{1,4}) *\/ *(\d{1,4}) *\/ *(\d{1,4})$/.exec(cell)
   return match ? { blocking: Number(match[1]), important: Number(match[2]), minor: Number(match[3]) } : undefined
-}
-
-function isDate(day: string): boolean {
-  const time = Date.parse(`${day}T00:00:00Z`)
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(time) && new Date(time).toISOString().startsWith(day)
 }
 
 /** A bare https address, also written as <address> or as a Markdown link. */
@@ -36,10 +22,11 @@ function prOf(cell: string): string | null {
   return url.protocol === 'https:' && !url.username && !url.password ? address : null
 }
 
-function rowOf(line: string): DefectRow | null {
+function rowOf(line: string, long: boolean): DefectRow | null {
   const cells = cellsOf(line)
-  if (cells.length !== 6) return null
-  const [date, project, link, coderCell, qaCell, origin] = cells as [string, string, string, string, string, string]
+  if (cells.length !== (long ? 8 : 6)) return null
+  const [date, project, link, coderCell, qaCell] = cells as [string, string, string, string, string]
+  const origin = cells.at(-1)
   const pr = prOf(link)
   const coder = countsOf(coderCell)
   const qa = countsOf(qaCell)
@@ -50,30 +37,10 @@ function rowOf(line: string): DefectRow | null {
 
 /** The rows of the defect table of a note. The person edits it by hand. */
 export function parseDefects(markdown: string): DefectLog {
-  const lines = markdown.split(/\r?\n/)
   const log: DefectLog = { rows: [], skippedRows: 0 }
-  let fenced = false
-  let start = -1
-  for (let i = 0; i < lines.length - 1 && start < 0; i++) {
-    if (/^ {0,3}(```|~~~)/.test(lines[i]!)) fenced = !fenced
-    else if (!fenced && cellsOf(lines[i]!).join('|').toLowerCase() === HEADER && isDelimiter(lines[i + 1]!)) {
-      start = i + 2
-    }
-  }
-  if (start < 0) return log
-
-  // A blank line left by hand does not hide the rows after it, whether or not they start with a pipe.
-  let interrupted = false
-  for (let i = start; i < lines.length; i++) {
-    const line = lines[i]!.trim()
-    if (!line) {
-      interrupted = true
-      continue
-    }
-    if (line.startsWith('#') || /^(```|~~~)/.test(line) || (interrupted && !line.startsWith('|') && !/^\d{4}-\d{2}-\d{2}$/.test(cellsOf(line)[0]!))) break
-    // Another table starts here.
-    if (interrupted && isDelimiter(lines[i + 1] ?? '')) break
-    const row = rowOf(line)
+  const table = readTable(markdown, [HEADER, LONG_HEADER], (cells) => /^\d{4}-\d{2}-\d{2}$/.test(cells[0]!))
+  for (const line of table?.lines ?? []) {
+    const row = rowOf(line, table!.header === LONG_HEADER)
     if (row) log.rows.push(row)
     else log.skippedRows++
   }
@@ -82,10 +49,6 @@ export function parseDefects(markdown: string): DefectLog {
 
 /** A missing note means no rows; null means it could not be read. */
 export async function readDefectNote(path: string): Promise<DefectLog | null> {
-  try {
-    return parseDefects(await readFile(path, 'utf8'))
-  } catch (error) {
-    const { code } = error as NodeJS.ErrnoException
-    return code === 'ENOENT' || code === 'ENOTDIR' ? parseDefects('') : null
-  }
+  const text = await readNote(path)
+  return text === null ? null : parseDefects(text)
 }

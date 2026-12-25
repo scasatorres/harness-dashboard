@@ -131,6 +131,46 @@ export interface DefectLog {
   skippedRows: number
 }
 
+export type LearningAgent = 'coder' | 'qa'
+export type LessonState = 'activa' | 'reforzada' | 'retirada'
+export type RouteState = 'observado' | 'confirmado' | 'norma' | 'descartado'
+
+/** One row of the lessons note of an agent. */
+export interface Lesson {
+  text: string
+  scope: string
+  times: number
+  projects: string[]
+  /** Day it was added, and day it last failed again; null if the note does not say. */
+  added: string | null
+  repeated: string | null
+  state: LessonState
+}
+
+/** One row of the router's routes note. */
+export interface Route {
+  situation: string
+  route: string
+  result: string
+  times: number
+  projects: string[]
+  state: RouteState
+}
+
+export interface LearningNote<T> {
+  /** Null while the note has never been read; an empty list when it does not exist. */
+  rows: T[] | null
+  skippedRows: number
+  /** The last read failed: `rows` are those of the one before. */
+  unreadable: boolean
+}
+
+export interface Learnings {
+  coder: LearningNote<Lesson>
+  qa: LearningNote<Lesson>
+  routes: LearningNote<Route>
+}
+
 /** Body of POST /api/ingest. */
 export interface IngestPayload {
   sessions?: UsageSummary[]
@@ -138,6 +178,7 @@ export interface IngestPayload {
   catalog?: Catalog
   /** The whole log: it replaces the one the server holds. */
   defects?: DefectLog
+  learnings?: Learnings
 }
 
 // API contract
@@ -429,4 +470,29 @@ export interface MetaResponse extends Synced {
   hasQuotaReadings: boolean
   collectedAt: string | null
   pricesDate: string
+}
+
+/** What a note gave, without its rows. */
+export interface NoteHealth {
+  /** False while it has never been read. */
+  read: boolean
+  unreadable: boolean
+  skippedRows: number
+  /** Rows of all the projects. */
+  known: number
+}
+
+export interface AgentLessons extends NoteHealth {
+  /** Those of the project, in the order of the note. The id is unique in the response. */
+  lessons: (Lesson & { id: string })[]
+  /** Lessons that are not retired, and those of them that repeated: of all the projects. */
+  loaded: number
+  failing: number
+}
+
+/** The period does not apply: it is what the notes say now. */
+export interface LearningsResponse extends Synced {
+  filters: Filters
+  agents: Record<LearningAgent, AgentLessons>
+  routes: NoteHealth & { rows: (Route & { id: string })[] }
 }

@@ -5,6 +5,10 @@ import {
   type DefectCounts,
   type DefectLog,
   type DefectRow,
+  type LearningNote,
+  type Learnings,
+  type Lesson,
+  type Route,
   type QuotaReading,
   type QuotaWindowReading,
   type SessionSummary,
@@ -120,6 +124,41 @@ export function toCloudDefects(log: DefectLog): DefectLog {
     skippedRows: log.skippedRows + log.rows.length - rows.length,
   }
 }
+
+/** Rows beyond the limit count as skipped, so the cloud copy says they are missing. */
+function cloudNote<T>(note: LearningNote<T>, row: (r: T) => T): LearningNote<T> {
+  const rows = note.rows && note.rows.slice(0, MAX.learningRows).map(row)
+  const left = (note.rows?.length ?? 0) - (rows?.length ?? 0)
+  return { rows, skippedRows: note.skippedRows + left, unreadable: note.unreadable }
+}
+
+const prose = (s: string) => cut(s, MAX.learningText)
+const projects = (list: string[]) => list.slice(0, MAX.learningProjects).map(name)
+
+const cloudLesson = (l: Lesson): Lesson => ({
+  text: prose(l.text),
+  scope: prose(l.scope),
+  times: l.times,
+  projects: projects(l.projects),
+  added: l.added,
+  repeated: l.repeated,
+  state: l.state,
+})
+
+const cloudRoute = (r: Route): Route => ({
+  situation: prose(r.situation),
+  route: prose(r.route),
+  result: prose(r.result),
+  times: r.times,
+  projects: projects(r.projects),
+  state: r.state,
+})
+
+export const toCloudLearnings = (learnings: Learnings): Learnings => ({
+  coder: cloudNote(learnings.coder, cloudLesson),
+  qa: cloudNote(learnings.qa, cloudLesson),
+  routes: cloudNote(learnings.routes, cloudRoute),
+})
 
 const isAmount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
 

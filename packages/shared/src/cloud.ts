@@ -5,6 +5,10 @@ export const INGEST_LIMITS = {
   sessions: 100,
   quota: 1000,
   defectRows: 4000,
+  /** Rows of each note of learnings, characters of each of its texts and projects of a row. */
+  learningRows: 500,
+  learningText: 1000,
+  learningProjects: 20,
   parts: 5000,
   usage: 2000,
   skills: 2000,

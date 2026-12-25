@@ -4,6 +4,7 @@ import {
   TEST_PROJECT,
   buildAgents,
   buildDefects,
+  buildLearnings,
   buildOverview,
   buildQuota,
   buildSessionDetail,
@@ -57,6 +58,7 @@ export function createDashboard(options: DashboardOptions) {
     overview: async (filters: Filters) => synced(buildOverview(await store.list(), filters)),
     agents: async (filters: Filters) => synced(buildAgents(await store.list(), filters)),
     defects: async (filters: Filters) => synced(buildDefects(await store.defects(), await store.list(), filters, threshold)),
+    learnings: async (filters: Filters) => synced(buildLearnings(await store.learnings(), filters)),
     skills: async (filters: Filters) =>
       synced(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filters)),
     sessions: async (filters: Filters) => synced(buildSessions(await store.list(), filters)),

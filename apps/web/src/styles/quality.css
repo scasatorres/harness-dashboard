@@ -5,7 +5,7 @@
   .intro ~ .hidden-note { margin: .5rem 0 0; }
   .toc { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .25rem; }
   .toc a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
-  #defects-title, #cost-title, .agent h3 { scroll-margin-top: 1rem; }
+  #defects-title, #learn-title, #cost-title, #routes-title, .agent h3, .lesson, .routes { scroll-margin-top: 1rem; }
 
   /* Status and pending: side by side on wide screens. */
   .attention { display: grid; gap: 0 3rem; margin: 1rem 0 0; }
@@ -20,13 +20,56 @@
   .attention .pending { margin-top: 2rem; }
   .pending .sh { margin-bottom: .25rem; }
 
-  .pend { border-bottom: 1px solid var(--line); }
-  .pend > summary { display: flex; align-items: center; gap: .75rem; min-height: 52px; cursor: pointer; list-style: none; font-weight: 600; }
-  .pend > summary::-webkit-details-marker { display: none; }
-  .pend .num { margin-left: auto; font: 500 1.5rem var(--serif); }
-  .pend > summary svg { transition: rotate .15s ease-out; }
-  .pend[open] > summary svg { rotate: 180deg; }
+  .pend, .routes { border-bottom: 1px solid var(--line); }
+  .pend > summary, .routes > summary { display: flex; align-items: center; gap: .75rem; min-height: 52px; cursor: pointer; list-style: none; font-weight: 600; }
+  .pend > summary::-webkit-details-marker, .routes > summary::-webkit-details-marker, .lesson > summary::-webkit-details-marker { display: none; }
+  .pend .num, .routes .num { margin-left: auto; font: 500 1.5rem var(--serif); }
+  .pend > summary svg, .routes > summary svg, .facts svg { transition: rotate .15s ease-out; }
+  .pend[open] > summary svg, .routes[open] > summary svg, .lesson[open] .facts svg { rotate: 180deg; }
   .pend .unlogged { padding-bottom: .5rem; }
+
+  .pend > .note { margin: 0; }
+  .plist { list-style: none; margin: 0 0 .5rem; padding: 0; }
+  .plist li + li { border-top: 1px dotted var(--line); }
+  .plist a { display: block; min-height: 44px; padding: .5rem 0; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+  .plist a > span:first-child { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: .2em; }
+  .plist .why { display: block; font-size: .875rem; color: var(--muted); }
+  .plist .why strong { color: var(--ink); }
+  .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .rest > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--accent); }
+
+  /* Learnings. The twenty places of each agent, ruled like the quota. */
+  .cols { display: grid; gap: 2.5rem; }
+  .cols > div { min-width: 0; }
+  .cols h4 { font-size: 1.2rem; margin: 0 0 .5rem; }
+  .slots { display: grid; grid-template-columns: repeat(20, 1fr); height: 22px; border: 1px solid var(--control); border-radius: 4px; }
+  .slots i { border-right: 1px solid var(--control); }
+  .slots i:last-child { border-right: 0; }
+  .slots i.on { background: var(--accent); box-shadow: inset 0 0 0 1px var(--bg); }
+  .slots i.bad { background: repeating-linear-gradient(135deg, var(--ink) 0 3px, var(--bg) 3px 6px); }
+  .slotnote { font-size: .875rem; margin: .625rem 0 0; }
+  .batch { margin: 1.5rem 0 0; font-size: 1rem; border-bottom: 2px solid var(--line); padding-bottom: .375rem; }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .items li { border-bottom: 1px solid var(--line); }
+  .items li.bad { border-left: 3px solid var(--accent); padding-left: .75rem; }
+  .lesson > summary { display: block; cursor: pointer; list-style: none; padding: .75rem 0; min-height: 44px; }
+  .lesson[open] > summary .clamp { display: block; }
+  .facts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .875rem; margin-top: .35rem; font-size: .825rem; color: var(--muted); }
+  .facts > span { min-width: 0; overflow-wrap: anywhere; }
+  .facts svg { margin-left: auto; width: 1.1rem; height: 1.1rem; }
+  .tag { border: 1px solid var(--control); border-radius: 6px; padding: 0 .45rem; color: var(--ink); }
+  .tag.reforzada { border-width: 2px; font-weight: 600; }
+  .tag.retirada { border-style: dashed; color: var(--muted); }
+  .sugg { display: inline-block; margin-top: .4rem; font-size: .875rem; border-radius: 6px; padding: .1rem .55rem; background: var(--warn-bg); font-weight: 600; }
+  .lesson dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem 1rem; margin: 0 0 .875rem; font-size: .875rem; }
+  .lesson dt { color: var(--muted); }
+  .lesson dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  #routes-title { margin-top: 2.5rem; }
+  .cols .empty.small, .pending .empty.nolog { margin-top: 1rem; }
+  .pending .notice a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .routes table { margin-bottom: .75rem; }
+  .routes tbody th, .routes td { overflow-wrap: anywhere; }
+  .learnings .notice code, .learnings .empty code { overflow-wrap: anywhere; }
 
   /* Per project. */
   .bproj { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 2rem; }
@@ -34,7 +77,7 @@
   .clean { margin: 0; }
   .clean strong { font: 500 2rem var(--serif); margin-right: .25rem; }
   .projects th { overflow-wrap: anywhere; }
-  table.projects td::before { flex: none; }
+  table.projects td::before, .routes td::before { flex: none; }
 
   /* Spend. */
   .spend .total { margin: 0 0 .75rem; }
@@ -52,8 +95,11 @@
   .sides dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; }
   .sides dd { margin: 0; }
 
+  @media (min-width: 760px) and (max-width: 999px) { .routes table { font-size: .825rem; } }
+
   @media (min-width: 1000px) {
     .attention { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
     .attention .pending { margin-top: 0; }
+    .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; }
   }
 }

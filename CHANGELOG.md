@@ -2,6 +2,21 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.15.0 - 2026-12-25
+
+### Novedades
+
+- «Calidad» muestra los aprendizajes: las lecciones de `coder` y `qa` (estado, veces y activas sobre 20) y las rutas del router. Las lecciones que se repiten y las rutas confirmadas salen en «Pendiente de ti».
+- El filtro de proyecto se aplica a los aprendizajes; el periodo no.
+- El texto de las lecciones y las rutas se envía a la copia en la nube, con su ámbito, resultado, veces, proyectos, fechas y estado.
+- Se leen las tablas de lecciones con y sin las columnas «Desde» y «Repetida», y el registro de defectos con y sin «Halla» y «Rondas», que de momento no se muestran.
+- Con las tablas de hoy, sin «Repetida», ninguna lección cuenta como repetida.
+- Una nota de lecciones o rutas con texto pero sin una tabla reconocible cuenta como ilegible: se conserva lo último leído.
+
+### Qué tienes que hacer
+
+- Si tienes copia en la nube, despliega la web antes de que tu Mac envíe con esta versión: se crea una tabla nueva al arrancar y el servidor anterior rechaza los aprendizajes.
+
 ## 0.14.0 - 2026-12-25
 
 ### Novedades

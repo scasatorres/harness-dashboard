@@ -24,7 +24,7 @@ All data shown is invented.
 
 Five screens (Overview, Agents, Skills, Quality and Sessions), in light and dark, down to 375 px wide.
 
-The Quality screen follows the `coder` and `qa` agents: their status, serious defects per pull request and whether they are improving, the share of pull requests without serious defects and the figures per project, and what building (`coder`) costs against checking (`qa` and `pr-reviewer`). The spend leaves out `designer`, the main session and Codex. The defect figures need the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)); the screen also lists the pull requests worked on by `coder` that are missing from it. The cloud copy shows it too.
+The Quality screen follows the `coder` and `qa` agents: their status, serious defects per pull request and whether they are improving, the share of pull requests without serious defects and the figures per project, and what has been learned (the lessons of `coder` and `qa`, with how many of the 20 active places they take, and the routes of the router), and what building (`coder`) costs against checking (`qa` and `pr-reviewer`). The lessons and routes come from the notes of the harness: they follow the project filter, not the period. The spend leaves out `designer`, the main session and Codex. The defect figures need the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)); the screen also lists the pull requests worked on by `coder` that are missing from it. The cloud copy shows it too.
 
 ## What it shows technically
 
@@ -66,7 +66,7 @@ flowchart LR
 - **Allowlist for what is uploaded.** Anything not named in the code stays on your machine, so a new field in a summary does not leak by default.
 - **Local by default.** The local panel listens on `127.0.0.1`, rejects other host names (against DNS rebinding) and uses no network. Cloud mode needs `HARNESS_DASHBOARD_DATABASE_URL`; a generic `DATABASE_URL` in your terminal does not switch it on.
 - **No server-side sessions.** The signed cookie says who and until when. The trade-off: revoking every session means changing the secret.
-- **Sync that is safe to repeat.** Only what changed is sent, the server upserts and never deletes (except the defect log, which is replaced as a whole), and a failed delivery is retried next time.
+- **Sync that is safe to repeat.** Only what changed is sent, the server upserts and never deletes (except the defect log and the learnings, which are replaced as a whole), and a failed delivery is retried next time.
 - **Not tied to one host.** The core is Express and Postgres; Vercel is one [adapter](apps/api/src/vercel.ts), and the Docker image runs elsewhere.
 - **Honest figures.** A model without a known price is shown as "no price", never as zero, and the equivalent cost is labelled as list price, not as what you paid.
 
@@ -109,7 +109,7 @@ Reading the figures requires signing in with Google, and only one address gets i
 
 ### What leaves your machine
 
-Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue, the quota readings and the defect log (date, project, PR link, numbers of defects, whether the row was reconstructed and how many rows cannot be read). Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation: they may mention what you talked about.
+Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue, the quota readings and the defect log (date, project, PR link, numbers of defects, whether the row was reconstructed and how many rows cannot be read) and the learnings (the text of the lessons and routes, their scope, result, times, project names, dates and state, and how many rows or notes cannot be read). Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation, and lessons and routes are free text: they may mention what you talked about.
 
 ### Server
 
@@ -146,7 +146,7 @@ HARNESS_DASHBOARD_SYNC_URL=https://your-panel.example.com npm run sync
 
 `npm run sync` and `service:install` also read a `.env` file at the root, if there is one; the other commands do not. Git and Docker ignore `.env` and `.env.*`: put no secrets in any other file of the repository. If you keep the token in `.env`, give it `chmod 600`.
 
-What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes, except that the defect log is replaced as a whole on each change; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
+What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes, except that the defect log and the learnings are replaced as a whole on each change; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
 
 ### Sending automatically (macOS)
 
@@ -170,6 +170,8 @@ None of your data is stored in the repository. Two collections never run at once
 | Session summaries, catalogue and quota readings | `~/.local/share/harness-dashboard/` (your user only) |
 | Original logs (read only) | `~/.claude/projects/` |
 | Log of defects per pull request (read only) | `<vault>/Aprendizajes/Agentes/Defectos.md` or, without a vault, `~/.config/claude-harness/agentes/Defectos.md` |
+| Lessons of `coder` and `qa` (read only) | `<vault>/Aprendizajes/Agentes/coder.md` and `qa.md` or, without a vault, `~/.config/claude-harness/agentes/` |
+| Routes of the router (read only) | `<vault>/Aprendizajes/Enrutado.md` or, without a vault, `~/.config/claude-harness/Enrutado.md` |
 | Session reports (read only) | `<vault>/Proyectos/claude-harness/Informes/` |
 | Usage digest (written by the collector) | `<vault>/Proyectos/harness-dashboard/Resumen de uso.md` |
 

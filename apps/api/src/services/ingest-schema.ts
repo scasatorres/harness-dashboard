@@ -1,5 +1,5 @@
-import { INGEST_LIMITS as MAX, type IngestPayload } from '@harness-dashboard/shared'
-import { Invalid, amount, date, fail, flag, list, nullable, object, record, text } from './checks'
+import { INGEST_LIMITS as MAX, LESSON_STATES, ROUTE_STATES, type IngestPayload } from '@harness-dashboard/shared'
+import { Invalid, type Check, amount, date, fail, flag, list, nullable, object, record, text } from './checks'
 
 const name = text(MAX.name)
 const day = date(10, /^20\d\d-\d\d-\d\d$/)
@@ -39,6 +39,20 @@ const defectRow = object({
   reconstructed: flag,
 })
 
+const prose = text(MAX.learningText)
+const projects = list(name, MAX.learningProjects)
+const stateOf = (states: readonly string[]) => text(20, new RegExp(`^(${states.join('|')})$`))
+const noteDay = nullable(date(10, /^\d{4}-\d{2}-\d{2}$/))
+const note = (row: Check) =>
+  object({ rows: nullable(list(row, MAX.learningRows)), skippedRows: amount, unreadable: flag })
+
+const lessons = note(
+  object({ text: prose, scope: prose, times: amount, projects, added: noteDay, repeated: noteDay, state: stateOf(LESSON_STATES) }),
+)
+const routes = note(
+  object({ situation: prose, route: prose, result: prose, times: amount, projects, state: stateOf(ROUTE_STATES) }),
+)
+
 const payload = object(
   {},
   {
@@ -63,6 +77,7 @@ const payload = object(
       preloadedBy: record(name, list(name, MAX.names), MAX.names, ['__proto__']),
     }),
     defects: object({ rows: list(defectRow, MAX.defectRows), skippedRows: amount }),
+    learnings: object({ coder: lessons, qa: lessons, routes }),
   },
 )
 

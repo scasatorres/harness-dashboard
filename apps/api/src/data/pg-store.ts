@@ -1,4 +1,4 @@
-import { hasActivity, type Catalog, type DefectLog, type IngestPayload, type QuotaReading, type UsageSummary } from '@harness-dashboard/shared'
+import { hasActivity, keepUnread, noLearnings, type Catalog, type DefectLog, type IngestPayload, type Learnings, type QuotaReading, type UsageSummary } from '@harness-dashboard/shared'
 import type { Database } from './db'
 import type { CloudStore } from './store'
 
@@ -26,15 +26,20 @@ export function pgStore(db: Database): CloudStore {
       const { rows } = await db.query('SELECT log FROM defects WHERE id = 1')
       return (rows[0]?.log as DefectLog | undefined) ?? { rows: [], skippedRows: 0 }
     },
+    async learnings() {
+      const { rows } = await db.query('SELECT notes FROM learnings WHERE id = 1')
+      return (rows[0]?.notes as Learnings | undefined) ?? noLearnings()
+    },
     async syncedAt() {
       const { rows } = await db.query(
         `SELECT greatest((SELECT max(updated_at) FROM sessions), (SELECT max(updated_at) FROM quota_readings),
-           (SELECT max(updated_at) FROM catalog), (SELECT max(updated_at) FROM defects)) AS at`,
+           (SELECT max(updated_at) FROM catalog), (SELECT max(updated_at) FROM defects),
+           (SELECT max(updated_at) FROM learnings)) AS at`,
       )
       return rows[0]?.at ? new Date(rows[0].at).toISOString() : null
     },
-    /** All or nothing, and safe to repeat. Only the defect log is replaced as a whole; nothing else is ever deleted. */
-    async ingest({ sessions = [], quota = [], catalog, defects }: IngestPayload) {
+    /** All or nothing, and safe to repeat. The defect log and the learnings are replaced as a whole; nothing else is ever deleted. */
+    async ingest({ sessions = [], quota = [], catalog, defects, learnings }: IngestPayload) {
       // One statement cannot update the same row twice: the last one of each id wins.
       const latest = [...new Map(sessions.map((s) => [s.id, s])).values()]
       // One statement per table: a round trip per row would outlast the sender's timeout.
@@ -65,6 +70,15 @@ export function pgStore(db: Database): CloudStore {
             `INSERT INTO defects (id, log) VALUES (1, $1::jsonb)
              ON CONFLICT (id) DO UPDATE SET log = excluded.log, updated_at = now()`,
             [JSON.stringify(defects)],
+          )
+        }
+        if (learnings) {
+          // A note the sender has never read leaves the one stored.
+          const { rows } = await tx.query('SELECT notes FROM learnings WHERE id = 1 FOR UPDATE')
+          await tx.query(
+            `INSERT INTO learnings (id, notes) VALUES (1, $1::jsonb)
+             ON CONFLICT (id) DO UPDATE SET notes = excluded.notes, updated_at = now()`,
+            [JSON.stringify(keepUnread((rows[0]?.notes as Learnings | undefined) ?? null, learnings))],
           )
         }
       })

@@ -18,3 +18,15 @@ export function goTo(headingId: string) {
   heading?.scrollIntoView({ block: 'start' })
   heading?.focus({ preventScroll: true })
 }
+
+/** Unfolds what hides an element, scrolls to it and focuses it, or its summary if it folds. */
+export function openAt(id: string) {
+  const element = document.getElementById(id)
+  if (!element) return
+  for (let at: HTMLElement | null = element; at; at = at.parentElement) {
+    if (at instanceof HTMLDetailsElement) at.open = true
+  }
+  const target = element instanceof HTMLDetailsElement ? element.querySelector('summary') : element
+  element.scrollIntoView({ block: 'start' })
+  target?.focus({ preventScroll: true })
+}

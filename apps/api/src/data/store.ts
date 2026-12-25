@@ -1,4 +1,4 @@
-import type { Catalog, DefectLog, IngestPayload, QuotaReading, UsageSummary } from '@harness-dashboard/shared'
+import type { Catalog, DefectLog, IngestPayload, Learnings, QuotaReading, UsageSummary } from '@harness-dashboard/shared'
 
 /** Where the API reads from: files on this machine, or Postgres in the cloud. */
 export interface SummaryStore {
@@ -7,6 +7,7 @@ export interface SummaryStore {
   catalog(): Promise<Catalog>
   quota(): Promise<QuotaReading[]>
   defects(): Promise<DefectLog>
+  learnings(): Promise<Learnings>
 }
 
 /** A store that the Mac feeds through /api/ingest. */
