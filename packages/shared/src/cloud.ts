@@ -4,6 +4,7 @@ export const INGEST_LIMITS = {
   bytes: 4_000_000,
   sessions: 100,
   quota: 1000,
+  defectRows: 4000,
   parts: 5000,
   usage: 2000,
   skills: 2000,

@@ -49,8 +49,11 @@ export async function readCatalog(dataDir: string): Promise<Catalog> {
   return (await readJson<Catalog>(join(dataDir, 'catalog.json'))) ?? { skills: [], preloadedBy: {} }
 }
 
+/** Null when no log has been collected or it cannot be read. */
+export const readStoredDefects = (dataDir: string) => readJson<DefectLog>(join(dataDir, 'defects.json'))
+
 export async function readDefects(dataDir: string): Promise<DefectLog> {
-  return (await readJson<DefectLog>(join(dataDir, 'defects.json'))) ?? { rows: [], skippedRows: 0 }
+  return (await readStoredDefects(dataDir)) ?? { rows: [], skippedRows: 0 }
 }
 
 export async function readQuota(dataDir: string): Promise<QuotaReading[]> {

@@ -2,6 +2,9 @@ import {
   INGEST_LIMITS as MAX,
   MAIN_AGENT,
   type Catalog,
+  type DefectCounts,
+  type DefectLog,
+  type DefectRow,
   type QuotaReading,
   type QuotaWindowReading,
   type SessionSummary,
@@ -91,6 +94,32 @@ export const toCloudCatalog = (catalog: Catalog): Catalog => ({
       .map(([skill, agents]) => [name(skill), names(agents)]),
   ),
 })
+
+const counts = (c: DefectCounts | null) =>
+  c && { blocking: c.blocking, important: c.important, minor: c.minor }
+
+/** The server would reject the whole log for one of these. */
+const sendable = (row: DefectRow) =>
+  /^https:\/\//i.test(row.pr) && row.pr.length <= MAX.url && !row.pr.includes('\0') && row.pr.isWellFormed()
+
+/** Rows that cannot be sent count as skipped, so the cloud copy says they are missing. */
+export function toCloudDefects(log: DefectLog): DefectLog {
+  const valid = log.rows.filter(sendable)
+  // Beyond the limit the oldest are left out, keeping the order of the note.
+  const oldest = new Set([...valid].sort((a, b) => a.date.localeCompare(b.date)).slice(0, -MAX.defectRows))
+  const rows = valid.length > MAX.defectRows ? valid.filter((r) => !oldest.has(r)) : valid
+  return {
+    rows: rows.map((r) => ({
+      date: r.date,
+      project: name(r.project),
+      pr: r.pr,
+      coder: counts(r.coder),
+      qa: counts(r.qa),
+      reconstructed: r.reconstructed,
+    })),
+    skippedRows: log.skippedRows + log.rows.length - rows.length,
+  }
+}
 
 const isAmount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0
 

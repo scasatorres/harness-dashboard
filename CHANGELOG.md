@@ -2,6 +2,18 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.12.0 - 2026-12-25
+
+### Novedades
+
+- «Defectos por pull request» avisa de los pull requests sin anotar: los de sesiones donde trabajó coder y que no tienen fila en el registro. No cuentan en los gráficos ni en las medias. No salen las sesiones de pruebas ni las que han tenido actividad en las últimas 24 horas.
+- La copia en la nube muestra los defectos. El envío incluye el registro (fecha, proyecto, enlace del pull request, cifras, origen y cuántas filas no se pueden leer) y sustituye el anterior entero: lo que corrijas o borres en la nota se corrige o se borra también en la nube.
+
+### Qué tienes que hacer
+
+- Si tienes copia en la nube, despliega la web antes de actualizar el servicio de tu Mac, para que el servidor ya acepte el dato nuevo. La base de datos se migra sola al arrancar.
+- Si usas el panel local, vuelve a arrancarlo con `npm start`.
+
 ## 0.11.0 - 2026-12-25
 
 ### Novedades

@@ -6,8 +6,8 @@ import { useMeta } from '../composables/meta'
 import { isCloud } from '../composables/session'
 import { useResource } from '../composables/useResource'
 import { withFilters } from '../lib/api'
-import { breakdown, formatThreshold, originOf, prLabel } from '../lib/defects'
-import { formatWeekdayDate } from '../lib/format'
+import { breakdown, formatThreshold, originOf, prLabel, unloggedLabel } from '../lib/defects'
+import { formatWeekdayDate, plural } from '../lib/format'
 import DefectsChart from './DefectsChart.vue'
 
 const meta = useMeta()
@@ -15,6 +15,8 @@ const meta = useMeta()
 const defects = useResource<DefectsResponse>(() => withFilters('/api/defects', filters))
 const data = defects.data
 const AGENTS = ['coder', 'qa'] as const
+/** Unlogged pull requests in sight; the rest are folded. */
+const SHOWN = 3
 
 const section = ref<HTMLElement>()
 // An answer may remove the focused control, such as «Reintentar»: the focus stays in the section.
@@ -51,20 +53,42 @@ watch([data, defects.error], async () => {
         <strong>
           {{ data.skippedRows === 1 ? '1 fila del registro no se puede leer' : `${data.skippedRows} filas del registro no se pueden leer` }}
         </strong>
-        y no {{ data.skippedRows === 1 ? 'cuenta' : 'cuentan' }}. Revisa
-        <code>{{ meta.data.value?.vaultAvailable ? 'Aprendizajes/Agentes/Defectos.md' : '~/.config/claude-harness/agentes/Defectos.md' }}</code>.
+        y no {{ data.skippedRows === 1 ? 'cuenta' : 'cuentan' }}.
+        <!-- The cloud copy does not know where the note is on the Mac. -->
+        <template v-if="isCloud">Revisa la nota <code>Defectos.md</code> en tu Mac.</template>
+        <template v-else>
+          Revisa
+          <code>{{ meta.data.value?.vaultAvailable ? 'Aprendizajes/Agentes/Defectos.md' : '~/.config/claude-harness/agentes/Defectos.md' }}</code>.
+        </template>
       </p>
-
-      <div v-if="!data.logged && isCloud" class="empty">
-        <p>El registro de defectos solo se ve en el panel local.</p>
+      <div v-if="data.logged && data.unlogged.length" class="notice unlogged">
+        <p>
+          <strong>{{ plural(data.unlogged.length, 'pull request sin anotar', 'pull requests sin anotar') }}.</strong>
+          No {{ data.unlogged.length === 1 ? 'cuenta' : 'cuentan' }} en los gráficos ni en las medias.
+        </p>
+        <ul>
+          <li v-for="pr in data.unlogged.slice(0, SHOWN)" :key="pr.url">
+            <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
+          </li>
+        </ul>
+        <details v-if="data.unlogged.length > SHOWN">
+          <summary>Ver los otros {{ data.unlogged.length - SHOWN }}</summary>
+          <ul>
+            <li v-for="pr in data.unlogged.slice(SHOWN)" :key="pr.url">
+              <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
+            </li>
+          </ul>
+        </details>
       </div>
-      <div v-else-if="!data.logged" class="empty">
+
+      <div v-if="!data.logged" class="empty">
         <p><strong>Todavía no hay registro de defectos.</strong></p>
         <p>
           Claude anota una fila por cada pull request en el que trabajan coder o qa, al acabar su revisión. Se guarda en
           <code>Aprendizajes/Agentes/Defectos.md</code> de tu vault o, sin vault, en
           <code>~/.config/claude-harness/agentes/</code>.
         </p>
+        <p v-if="isCloud">Llega a esta copia con el siguiente envío desde tu Mac.</p>
       </div>
       <template v-else>
         <div class="legend">

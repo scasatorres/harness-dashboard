@@ -165,6 +165,6 @@ describe('postgres ingest', () => {
 
   it('migrates only once', async () => {
     await migrate(db)
-    expect((await db.query('SELECT name FROM schema_migrations')).rows).toEqual([{ name: '001_init.sql' }])
+    expect((await db.query('SELECT name FROM schema_migrations')).rows).toEqual([{ name: '001_init.sql' }, { name: '002_defects.sql' }])
   })
 })

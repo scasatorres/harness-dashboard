@@ -1,4 +1,4 @@
-import { periodStart } from './aggregate'
+import { periodStart, realSessions } from './aggregate'
 import type {
   AgentDefects,
   DefectAgent,
@@ -9,6 +9,8 @@ import type {
   DefectsResponse,
   DefectStatus,
   Filters,
+  PullRequest,
+  UsageSummary,
 } from './types'
 
 export const DEFAULT_STABLE_DEFECTS_PER_PR = 0.5
@@ -51,11 +53,48 @@ export function defectStatus(points: DefectPoint[], threshold: number): DefectSt
   return { kind, last, previous, window: DEFECT_WINDOW }
 }
 
+/** A session with activity this recent may still have its review, and its row, to come. */
+const IN_PROGRESS_MS = 24 * 60 * 60 * 1000
+
+/** One address can be written with or without the trailing slash, and in any case. */
+const prKey = (url: string) => url.replace(/\/+$/, '').toLowerCase()
+
+/**
+ * Pull requests that coder worked on and the log lacks, newest first. They are
+ * only listed: they never count in the series or the averages.
+ */
+export function unloggedPrs(log: DefectLog, sessions: UsageSummary[], project: string | null, now: Date): PullRequest[] {
+  // An empty log is told apart on its own.
+  if (log.rows.length === 0) return []
+  const logged = new Set(log.rows.map((r) => prKey(r.pr)))
+  const found = new Map<string, { pr: PullRequest; at: number }>()
+  for (const session of realSessions(sessions)) {
+    if (project !== null && session.project !== project) continue
+    const parts = Object.values(session.parts)
+    if (!parts.some((p) => p.agent === 'coder')) continue
+    const at = Math.max(0, ...parts.map((p) => (p.lastAt ? Date.parse(p.lastAt) : 0)))
+    if (now.getTime() - at < IN_PROGRESS_MS) continue
+    for (const pr of parts.flatMap((p) => p.prs)) {
+      const key = prKey(pr.url)
+      // Only what the panel can safely link to.
+      if (!key.startsWith('https://') || logged.has(key)) continue
+      if (at >= (found.get(key)?.at ?? 0)) found.set(key, { pr, at })
+    }
+  }
+  return [...found.values()].sort((a, b) => b.at - a.at || b.pr.number - a.pr.number).map((f) => f.pr)
+}
+
 /**
  * The project filter applies to everything; the period only to what is shown.
  * "Include tests" has no effect: the log has no test sessions.
  */
-export function buildDefects(log: DefectLog, filters: Filters, threshold: number, now = new Date()): DefectsResponse {
+export function buildDefects(
+  log: DefectLog,
+  sessions: UsageSummary[],
+  filters: Filters,
+  threshold: number,
+  now = new Date(),
+): DefectsResponse {
   // Stable sort: rows of one date keep the order of the file.
   const history = log.rows
     .filter((r) => filters.project === null || r.project === filters.project)
@@ -80,5 +119,6 @@ export function buildDefects(log: DefectLog, filters: Filters, threshold: number
     scaleMax: top + (top % 2),
     agents,
     rows: history.filter((r) => r.date >= from),
+    unlogged: unloggedPrs(log, sessions, filters.project, now),
   }
 }
