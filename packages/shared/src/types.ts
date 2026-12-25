@@ -520,7 +520,6 @@ export interface BatchFigures {
 }
 
 export interface AgentLessons extends NoteHealth {
-  /** Those of the project, in the order of the note. The id is unique in the response. */
   /**
    * Those of the project, in the order of the note. The id is unique in the response. `prunePrs` is set on a
    * candidate to retire or merge: the pull requests of the agent since it was added.

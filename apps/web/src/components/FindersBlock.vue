@@ -32,9 +32,11 @@ const usable = computed(() => props.finders.withFinders - props.finders.mismatch
 const coverage = computed(() => {
   const { withFinders, coderPrs } = props.finders
   const phrase = PERIOD_PHRASE[props.period]
+  if (!withFinders) return `Ningún pull request de coder ${phrase} dice quién encontró sus defectos.`
   if (withFinders === coderPrs) {
+    // «En total» reads badly about a single one.
     return coderPrs === 1
-      ? `El único pull request de coder ${phrase} tiene este dato.`
+      ? `El único pull request de coder${props.period === 'all' ? '' : ` ${phrase}`} tiene este dato.`
       : `Los ${formatInt(coderPrs)} pull requests de coder ${phrase} tienen este dato.`
   }
   return `Solo ${formatInt(withFinders)} de los ${formatInt(coderPrs)} pull requests de coder ${phrase} ${withFinders === 1 ? 'tiene' : 'tienen'} este dato.`
@@ -71,7 +73,9 @@ const coverage = computed(() => {
           <span class="rb" aria-hidden="true"><i class="s-ink" :style="{ width: `${item.width}%` }"></i></span>
         </li>
       </ol>
-      <p v-else-if="usable" class="muted">Ningún defecto grave en estos pull requests.</p>
+      <p v-else-if="usable" class="muted">
+        Ningún defecto grave en {{ finders.mismatched ? 'los pull requests que entran en el reparto' : 'estos pull requests' }}.
+      </p>
       <p v-if="finders.rounds.prs" class="rounds">
         <strong>{{ formatAverage(finders.rounds.sum / finders.rounds.prs) }}</strong> rondas de revisión de media, sobre
         {{ plural(finders.rounds.prs, 'pull request', 'pull requests') }}.

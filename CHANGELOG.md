@@ -8,7 +8,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 
 - «Calidad» dice quién encuentra los defectos graves de `coder` (`qa`, revisión, `designer`, CI o usuario) y las rondas de revisión de media, con las columnas «Halla» y «Rondas» del registro de defectos.
 - Una fila con «Halla» o «Rondas» mal escritas cuenta como ilegible. `—` es un dato desconocido.
-- Desde 17 lecciones activas de un agente, las que llevan 20 o más pull requests suyos sin repetirse salen como candidatas a retirar o fusionar.
+- Desde 17 lecciones activas de un agente, las que nunca se han repetido y llevan 20 o más pull requests suyos desde su alta salen como candidatas a retirar o fusionar.
 - Las lecciones activas y reforzadas se agrupan con los graves por pull request en los 10 anteriores y los 10 siguientes a su fecha de alta. Si una tanda empeoró en 0,2 o más, «Pendiente de ti» lo indica como pista.
 - Quién encontró cada defecto grave (cinco cifras) y las rondas se envían a la copia en la nube.
 

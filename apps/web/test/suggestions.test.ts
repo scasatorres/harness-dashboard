@@ -65,6 +65,15 @@ describe('who finds, suggestions and hints on the quality screen', () => {
     expect(block.get('.rounds').text().replace(/\s+/g, ' ')).toBe('2,0 rondas de revisión de media, sobre 1 pull request.')
   })
 
+  it('does not deny serious defects left out of the share, nor count zero of them', async () => {
+    const none = { qa: 0, review: 0, designer: 0, ci: 0, user: 0 }
+    const wrapper = await show([row(1, 2, { foundBy: { ...none, qa: 1 } }), row(2, 0, { foundBy: none })], [])
+    expect(wrapper.get('.finders').text()).toContain('Ningún defecto grave en los pull requests que entran en el reparto.')
+    unmount()
+    const onlyRounds = await show([row(1, 2, { rounds: 2 })], [])
+    expect(onlyRounds.get('.finders').text()).toContain('Ningún pull request de coder en total dice quién encontró')
+  })
+
   it('says there is no data, never a zero', async () => {
     const wrapper = await show([row(1, 2)], [])
     expect(wrapper.get('.finders').text()).toContain('Todavía no hay datos.')

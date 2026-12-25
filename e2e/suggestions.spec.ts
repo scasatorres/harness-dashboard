@@ -162,12 +162,11 @@ test.describe('who finds and suggestions', () => {
     await page.getByLabel('Proyecto').selectOption({ label: 'taller' })
     await expect(learn(page)).not.toContainText('Candidata vieja')
     const link = pending(page).getByRole('link', { name: /Ver la tanda/ })
-    if (await link.count()) {
-      test.info().annotations.push({ type: 'hint', description: 'shown under the filter' })
-      console.log('hint link shown under the project filter')
-      await link.press('Enter')
-      await expect.poll(() => focused(page), 'the link takes the focus to its batch').toContain('1,0 en los 10 anteriores')
-    }
+    await expect(link).toHaveCount(0)
+    // One was seen in this one, so the hint stays and its link still works.
+    await page.getByLabel('Proyecto').selectOption({ label: 'reservas' })
+    await link.press('Enter')
+    await expect.poll(() => focused(page), 'the link takes the focus to its batch').toContain('1,0 en los 10 anteriores')
   })
 
   test('6: 375 px closed and opened, with screenshots', async ({ page }) => {

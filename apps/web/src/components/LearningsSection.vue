@@ -69,7 +69,7 @@ const folder = computed(() =>
       <template v-else>
         <p class="note">
           Es el estado de ahora: el periodo no se aplica. El filtro de proyecto muestra lo visto en ese proyecto; el
-          recuento sobre 20 es siempre el total.
+          recuento sobre 20 y las sugerencias, con sus cifras de antes y después, son siempre de todos los proyectos.
         </p>
         <p v-for="note in unreadable" :key="note.file" class="notice">
           <strong>La nota <code>{{ note.file }}</code> no se puede leer</strong>: se muestra lo último leído.
