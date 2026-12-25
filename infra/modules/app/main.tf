@@ -142,6 +142,39 @@ resource "vercel_project_environment_variable" "timezone" {
   sensitive  = false
 }
 
+# Limits the requests to the API of one address before they reach the function and
+# wake the database. It only matches /api: the static web always loads. It is the
+# whole firewall configuration: applying it replaces what was set by hand.
+resource "vercel_firewall_config" "this" {
+  project_id = vercel_project.this.id
+  enabled    = true
+
+  rules {
+    rule {
+      name = "api-rate-limit"
+
+      condition_group = [{
+        conditions = [{
+          type  = "path"
+          op    = "pre"
+          value = "/api"
+        }]
+      }]
+
+      action = {
+        action = "rate_limit"
+        rate_limit = {
+          algo   = "fixed_window"
+          window = 60
+          limit  = 100
+          keys   = ["ip"]
+          action = "rate_limit"
+        }
+      }
+    }
+  }
+}
+
 resource "vercel_project_domain" "custom" {
   count = var.domain == null ? 0 : 1
 

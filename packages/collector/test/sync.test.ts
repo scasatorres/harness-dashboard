@@ -197,6 +197,29 @@ describe('sync', () => {
     expect(sent().at(-1).sessions.map((s: any) => s.id)).toContain('s2')
   })
 
+  it('keeps what the firewall turns away with a 429 for the next run', async () => {
+    // One reading more than fits in a request, so there are two.
+    const readings = Array.from({ length: INGEST_LIMITS.quota + 1 }, (_, i) =>
+      JSON.stringify({ at: i + 1, fiveHour: { usedPercentage: 5, resetsAt: 9 } }),
+    )
+    await home.put('.local/share/harness-dashboard/quota.jsonl', `${readings.join('\n')}\n`)
+    await collectAll()
+    // The first request gets through; the limit answers the rest, without JSON.
+    answer = () => {
+      if (bodies.length === 1) return 200
+      reply = '<!doctype html><title>Too Many Requests</title>'
+      return 429
+    }
+    await expect(run()).rejects.toThrow('respuesta 429')
+    expect(bodies).toHaveLength(4) // The delivered one, then three tries of the other.
+
+    bodies = []
+    answer = () => 200
+    reply = '{"ok":true}'
+    expect(await run()).toMatchObject({ quota: 1, rejected: 0 })
+    expect(sent()).toEqual([{ quota: [{ at: INGEST_LIMITS.quota + 1, fiveHour: { usedPercentage: 5, resetsAt: 9 } }] }])
+  })
+
   it('does not retry a rejected token, nor follow redirects', async () => {
     await session('s1')
     await collectAll()
