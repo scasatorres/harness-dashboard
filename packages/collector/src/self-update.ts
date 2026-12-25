@@ -64,7 +64,7 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max / 2
 export function reasonOf(error: unknown): string {
   const [first = '', ...rest] = (error as Error).message
     // An address may carry credentials, and this ends in a log.
-    .replace(/(\/\/)[^/\s@]+@/g, '$1***@')
+    .replace(/(\/\/)[^/\s]+@/g, '$1***@')
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

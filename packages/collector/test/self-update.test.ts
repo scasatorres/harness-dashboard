@@ -200,6 +200,12 @@ describe('reasonOf', () => {
     expect(reason).not.toContain('invented')
   })
 
+  it('hides the credentials when the user name has an @', () => {
+    const reason = reasonOf(new Error('Command failed: git clone https://someone@invented.test:secret@github.com/o/r.git next\nfatal: no\n'))
+    expect(reason).toContain('https://***@github.com/o/r.git')
+    expect(reason).not.toContain('secret')
+  })
+
   it('keeps the end when no line says why', () => {
     const reason = reasonOf(new Error(`Command failed: npm ci\n${warnings}\nkilled`))
     expect(reason).toContain('killed')
