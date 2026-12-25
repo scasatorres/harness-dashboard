@@ -203,12 +203,14 @@ esac`)
   })
 
   it.each(['s', 'n'])('says how to reinstall it from the copy when the address has changed (send: %s)', async (sync) => {
-    await installed(ownCopy(), 'https://otro-panel.vercel.app', { HARNESS_DASHBOARD_DIGEST: 'off' })
+    await installed(ownCopy(), 'https://otro-panel.vercel.app', {
+      HARNESS_DASHBOARD_DIGEST: 'off', HARNESS_DASHBOARD_VAULT_DIR: '/invented/R&D $notes',
+    })
     const result = run(sync)
     expect(result.status).toBe(0)
     expect(calls()).not.toContain('npm run service:install')
     expect(result.stdout).toContain(
-      `cd "${ownCopy()}" && HARNESS_DASHBOARD_INGEST_TOKEN_FILE="${join(root, 'ingest-token')}" HARNESS_DASHBOARD_DIGEST="off" HARNESS_DASHBOARD_SYNC_URL=https://mi-panel.vercel.app npm run service:install`,
+      `cd '${ownCopy()}' && HARNESS_DASHBOARD_INGEST_TOKEN_FILE='${join(root, 'ingest-token')}' HARNESS_DASHBOARD_VAULT_DIR='/invented/R&D $notes' HARNESS_DASHBOARD_DIGEST='off' HARNESS_DASHBOARD_SYNC_URL=https://mi-panel.vercel.app npm run service:install`,
     )
     expect(result.stdout).not.toContain('Envío automático: npm run service:install')
   })

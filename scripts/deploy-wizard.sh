@@ -230,6 +230,9 @@ prepare_database() {
   fi
 }
 
+# Undoes the escaping of the plist written by service.ts.
+unxml() { sed 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g'; }
+
 # Installing from here would point at this folder a service that runs from its own
 # copy, which updates itself. Leaves that one alone, and says how to reinstall it if
 # the address changed. Fails if there is no such service.
@@ -238,14 +241,15 @@ keep_service_copy() {
   # Only the service of a dedicated copy is started through a shell.
   grep -qF '<string>/bin/sh</string>' "$plist" 2>/dev/null || return 1
   copy=$(sed -n 's|.*<string>\(.*\)/packages/collector/src/service-run.ts</string>.*|\1|p' "$plist")
+  copy=$(printf '%s' "$copy" | unxml)
   [[ -n "$copy" && "$copy" != "$REPO" ]] || return 1
   say "El envío automático ya corre desde su copia propia ($copy): no lo toco."
   grep -qF "<string>$PUBLIC_URL</string>" "$plist" && return 0
   # The other settings of the installed service, which installing again would drop.
-  settings=$(sed -n 's|.*<key>\(HARNESS_DASHBOARD_[A-Z_]*\)</key><string>\(.*\)</string>.*|\1="\2"|p;
-    s|.*<key>\(CLAUDE_CONFIG_DIR\)</key><string>\(.*\)</string>.*|\1="\2"|p' "$plist" \
-    | grep -v '^HARNESS_DASHBOARD_SYNC_URL=' | tr '\n' ' ' || true)
-  SKIPPED+=("La dirección ha cambiado: cd \"$copy\" && ${settings}HARNESS_DASHBOARD_SYNC_URL=$PUBLIC_URL npm run service:install")
+  settings=$(sed -n "s|.*<key>\(HARNESS_DASHBOARD_[A-Z_]*\)</key><string>\(.*\)</string>.*|\1='\2'|p;
+    s|.*<key>\(CLAUDE_CONFIG_DIR\)</key><string>\(.*\)</string>.*|\1='\2'|p" "$plist" \
+    | grep -v '^HARNESS_DASHBOARD_SYNC_URL=' | unxml | tr '\n' ' ' || true)
+  SKIPPED+=("La dirección ha cambiado: cd '$copy' && ${settings}HARNESS_DASHBOARD_SYNC_URL=$PUBLIC_URL npm run service:install")
 }
 
 offer_service() {
