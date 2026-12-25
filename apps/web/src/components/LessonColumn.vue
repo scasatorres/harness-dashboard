@@ -15,7 +15,7 @@ const title = (added: string | null) => (added ? `Añadidas el ${formatDate(adde
   <div role="group" :aria-labelledby="`lessons-${agent}`">
     <h4 :id="`lessons-${agent}`">{{ agent }}</h4>
     <!-- A note never read, or with no readable row, has no count: it is not 0. -->
-    <p v-if="!notes.read || (!notes.known && notes.skippedRows)" class="muted">
+    <p v-if="!notes.read || (!notes.known && notes.skippedRows)" class="notice">
       La nota <code>{{ agent }}.md</code> no se puede leer.
     </p>
     <template v-else>

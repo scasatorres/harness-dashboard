@@ -89,7 +89,7 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
   - «No funciona» es una lección `activa` con fecha de repetición.
   - Rutas del router: una tabla plegable por estado, con las confirmadas abiertas.
   - En «Pendiente de ti», las lecciones que no funcionan y las rutas confirmadas, con 3 a la vista; cada una abre y enfoca su destino.
-  - Una nota ilegible enseña lo último leído y se avisa; nunca leída, se dice que no se puede leer, sin cifra. Las filas ilegibles se cuentan por nota.
+  - Una nota ilegible (o con texto y sin una tabla reconocible) enseña lo último leído y se avisa; nunca leída, se dice solo en su sitio que no se puede leer, sin cifra. Las filas ilegibles se cuentan por nota.
 - **Defectos por pull request** (en Calidad): un gráfico SVG por agente (coder y qa), en dos columnas desde 760 px, con la misma escala vertical (todo el historial del proyecto; mínimo 4, número par). Se carga y falla por su cuenta.
   - Cada pull request es un punto con sus defectos graves (bloqueantes e importantes): círculo relleno si se anotó y rombo hueco si se reconstruyó. Línea `accent` con la media de los últimos 10, desde el décimo, y franja bajo el umbral de estable, con leyenda.
   - Estado, con palabra e icono: «Faltan datos» (menos de 20 pull requests), «Estable» (los últimos 10 y los 10 anteriores no pasan del umbral), «Sin cambios» (difieren en menos de 2 defectos), «Mejora» o «Empeora». El periodo solo cambia qué puntos se ven.

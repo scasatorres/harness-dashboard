@@ -67,6 +67,16 @@ Sin barra inicial. | qa | 3 | | reforzada
     expect(parseLessons(note)).toEqual({ rows: [], skippedRows: 4, unreadable: false })
   })
 
+  it('cannot read a note with text but no table it knows, unlike an empty one or one with only the header', () => {
+    const unread = { rows: null, skippedRows: 0, unreadable: true }
+    const renamed = `${HEAD}${LINE}`.replace('Veces', 'Número')
+    for (const note of [renamed, '# Lecciones\n']) {
+      expect(parseLessons(note)).toEqual(unread)
+      expect(parseRoutes(note)).toEqual(unread)
+    }
+    for (const note of ['', ' \n\n', HEAD]) expect(parseLessons(note)).toEqual({ rows: [], skippedRows: 0, unreadable: false })
+  })
+
   it('reads routes', () => {
     const note = `${ROUTES}| Falla la CI | \`coder\` | Arreglado | 3 | demo | confirmado |\n| ${DECOY} | x | y | 1 | demo | dudoso |\n`
     expect(parseRoutes(note)).toEqual({
@@ -132,6 +142,15 @@ describe('collect of the learnings', () => {
     expect((await run()).coder).toEqual({ rows: [lesson()], skippedRows: 0, unreadable: true })
     await chmod(path, 0o600)
     await rm(path)
+    expect((await run()).coder).toEqual({ rows: [], skippedRows: 0, unreadable: false })
+  })
+
+  it('keeps the last data of a note that loses its table', async () => {
+    await home.put(CODER, HEAD + LINE)
+    await run()
+    await home.put(CODER, '# Lecciones\n\nsin tabla\n')
+    expect((await run()).coder).toEqual({ rows: [lesson()], skippedRows: 0, unreadable: true })
+    await home.put(CODER, HEAD)
     expect((await run()).coder).toEqual({ rows: [], skippedRows: 0, unreadable: false })
   })
 

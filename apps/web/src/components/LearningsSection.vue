@@ -22,7 +22,8 @@ const section = ref<HTMLElement>()
 useKeepFocus(section, [data, error])
 
 const notes = computed(() => (data.value ? notesOf(data.value) : []))
-const unreadable = computed(() => notes.value.filter((n) => n.unreadable))
+/** Those that show what was read before; one never read is announced where its rows would be. */
+const unreadable = computed(() => notes.value.filter((n) => n.unreadable && n.read))
 const skipped = computed(() => notes.value.filter((n) => n.skippedRows))
 const skippedCount = computed(() => skipped.value.reduce((sum, n) => sum + n.skippedRows, 0))
 const none = computed(() => notes.value.every((n) => n.read && !n.unreadable && !n.known && !n.skippedRows))
@@ -71,8 +72,7 @@ const folder = computed(() =>
           recuento sobre 20 es siempre el total.
         </p>
         <p v-for="note in unreadable" :key="note.file" class="notice">
-          <strong>La nota <code>{{ note.file }}</code> no se puede leer</strong
-          >{{ note.read ? ': se muestra lo último leído.' : ' y no aparece.' }}
+          <strong>La nota <code>{{ note.file }}</code> no se puede leer</strong>: se muestra lo último leído.
         </p>
         <p v-if="skippedCount" class="notice">
           <strong>
@@ -92,7 +92,7 @@ const folder = computed(() =>
         </div>
 
         <div class="sh"><h3 id="routes-title" tabindex="-1">Rutas del router</h3></div>
-        <p v-if="!data.routes.read || (!data.routes.known && data.routes.skippedRows)" class="muted">
+        <p v-if="!data.routes.read || (!data.routes.known && data.routes.skippedRows)" class="notice">
           La nota <code>Enrutado.md</code> no se puede leer.
         </p>
         <div v-else-if="!data.routes.rows.length" class="empty small">
@@ -103,6 +103,7 @@ const folder = computed(() =>
           <template v-else>
             <p><strong>Todavía no hay rutas anotadas.</strong></p>
             <p>Aparecen cuando Claude apunta qué camino tomó ante una situación y cómo salió.</p>
+            <p v-if="isCloud">Llega a esta copia con el siguiente envío desde tu Mac.</p>
           </template>
         </div>
         <template v-else>

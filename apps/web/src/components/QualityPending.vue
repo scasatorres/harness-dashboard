@@ -122,12 +122,6 @@ function retry() {
           </details>
         </div>
       </details>
-      <div v-if="noLog" class="empty small">
-        <p>
-          {{ data!.skippedRows ? 'El registro de defectos no se puede leer:' : 'Sin registro de defectos' }} no se sabe qué
-          pull requests faltan por anotar.
-        </p>
-      </div>
 
       <details v-if="confirmed.length" class="pend">
         <summary>
@@ -156,6 +150,13 @@ function retry() {
           </ul>
         </details>
       </details>
+
+      <div v-if="noLog" class="empty small nolog">
+        <p>
+          {{ data!.skippedRows ? 'El registro de defectos no se puede leer:' : 'Sin registro de defectos' }} no se sabe qué
+          pull requests faltan por anotar.
+        </p>
+      </div>
 
       <div v-if="!items && !missing.length && !incomplete && !noLog" class="empty small">
         <p><strong>Nada pendiente.</strong></p>

@@ -48,10 +48,15 @@ function routeOf(cells: string[]): Route | null {
   return { situation, route, result, times, projects: projectsOf(projects), state }
 }
 
+/** Nothing could be read of the note. */
+const unread = <T>(): LearningNote<T> => ({ rows: null, skippedRows: 0, unreadable: true })
+
 function parseNote<T>(markdown: string, headers: string[], rowOf: (cells: string[], header: string) => T | null): LearningNote<T> {
   const rows: T[] = []
   let skippedRows = 0
   const table = readTable(markdown, headers, (cells, header) => cells.length === header.split('|').length)
+  // Text without its table, such as one with a renamed column, must not empty what was read before.
+  if (!table && markdown.trim()) return unread()
   for (const line of table?.lines ?? []) {
     const row = rowOf(cellsOf(line), table!.header)
     if (row) rows.push(row)
@@ -65,10 +70,10 @@ export const parseLessons = (markdown: string) =>
 
 export const parseRoutes = (markdown: string) => parseNote(markdown, [ROUTES], routeOf)
 
-/** A missing note means no rows; one that cannot be read has none to give. */
+/** A missing or empty note means no rows; one that cannot be read has none to give. */
 async function read<T>(path: string, parse: (markdown: string) => LearningNote<T>): Promise<LearningNote<T>> {
   const text = await readNote(path)
-  return text === null ? { rows: null, skippedRows: 0, unreadable: true } : parse(text)
+  return text === null ? unread() : parse(text)
 }
 
 export async function readLearningNotes(files: LearningsFiles): Promise<Learnings> {

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import { DEFAULT_FILTERS, filters } from '../src/composables/filters'
 import { META } from '../src/composables/meta'
+import { session } from '../src/composables/session'
 import QualityView from '../src/views/QualityView.vue'
 
 // Everything here is invented.
@@ -114,11 +115,28 @@ describe('learnings on the quality screen', () => {
     )
     const block = text(wrapper.get('.learnings').text())
     expect(block).toContain('La nota coder.md no se puede leer: se muestra lo último leído.')
-    expect(block).toContain('La nota qa.md no se puede leer y no aparece.')
+    expect(block).toContain('La nota qa.md no se puede leer.')
+    expect(block.match(/qa\.md no se puede leer/g)).toHaveLength(1)
     expect(block).toContain('2 filas de las notas de aprendizajes no se pueden leer')
     expect(wrapper.get('[aria-labelledby=lessons-qa]').text()).not.toContain('activas de')
     expect(wrapper.get('.pending').text()).toContain('Puede faltar algo')
     expect(wrapper.get('.pending').text()).not.toContain('Nada pendiente')
+  })
+
+  it('announces a routes note never read only once', async () => {
+    const wrapper = await show(notes([lesson('Uno')], { routes: { rows: null, skippedRows: 0, unreadable: true } }))
+    const block = text(wrapper.get('.learnings').text())
+    expect(block.match(/Enrutado\.md no se puede leer/g)).toHaveLength(1)
+    expect(block).not.toContain('no aparece')
+  })
+
+  it('says in the cloud copy that routes arrive with the next delivery', async () => {
+    session.clientId = 'invented'
+    const wrapper = await show(notes([lesson('Uno')]))
+    expect(text(wrapper.get('.learnings').text())).toContain(
+      'Todavía no hay rutas anotadas.Aparecen cuando Claude apunta qué camino tomó ante una situación y cómo salió.Llega a esta copia con el siguiente envío desde tu Mac.',
+    )
+    session.clientId = ''
   })
 
   it('says there are no notes', async () => {
