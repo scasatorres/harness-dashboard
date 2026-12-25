@@ -1,7 +1,9 @@
 import {
+  DEFAULT_STABLE_DEFECTS_PER_PR,
   PRICES_DATE,
   TEST_PROJECT,
   buildAgents,
+  buildDefects,
   buildOverview,
   buildQuota,
   buildSessionDetail,
@@ -21,13 +23,16 @@ export interface DashboardOptions {
   store: SummaryStore
   vaultDir: string | null
   mandatorySkills: string[]
+  stableDefectsPerPr?: number
   collectedAt?: () => string | null
   /** Set for a deployed app: every response then says when data was last received. */
   syncedAt?: () => Promise<string | null>
 }
 
 /** What each screen of the panel shows. */
-export function createDashboard({ store, vaultDir, mandatorySkills, collectedAt, syncedAt }: DashboardOptions) {
+export function createDashboard(options: DashboardOptions) {
+  const { store, vaultDir, mandatorySkills, collectedAt, syncedAt } = options
+  const threshold = options.stableDefectsPerPr ?? DEFAULT_STABLE_DEFECTS_PER_PR
   const synced = async <T extends object>(body: T) => (syncedAt ? { ...body, syncedAt: await syncedAt() } : body)
 
   return {
@@ -51,6 +56,7 @@ export function createDashboard({ store, vaultDir, mandatorySkills, collectedAt,
     quota: async () => synced(buildQuota(await store.quota())),
     overview: async (filters: Filters) => synced(buildOverview(await store.list(), filters)),
     agents: async (filters: Filters) => synced(buildAgents(await store.list(), filters)),
+    defects: async (filters: Filters) => synced(buildDefects(await store.defects(), filters, threshold)),
     skills: async (filters: Filters) =>
       synced(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filters)),
     sessions: async (filters: Filters) => synced(buildSessions(await store.list(), filters)),

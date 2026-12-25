@@ -1,3 +1,4 @@
 {
-  "mandatorySkills": ["caveman", "router"]
+  "mandatorySkills": ["caveman", "router"],
+  "stableDefectsPerPr": 0.5
 }

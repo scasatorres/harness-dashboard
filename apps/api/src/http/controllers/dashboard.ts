@@ -17,6 +17,9 @@ export function dashboardController(dashboard: Dashboard) {
     agents: async (req, res) => {
       res.json(await dashboard.agents(filtersOf(req)))
     },
+    defects: async (req, res) => {
+      res.json(await dashboard.defects(filtersOf(req)))
+    },
     skills: async (req, res) => {
       res.json(await dashboard.skills(filtersOf(req)))
     },

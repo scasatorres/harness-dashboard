@@ -1,0 +1,68 @@
+/* Section «Defectos por pull request» of Agentes. */
+@layer components {
+  .defects > .note { margin: .25rem 0; }
+  .defects .legend { margin: 1rem 0 0; gap: .35rem 1.25rem; }
+  .key { display: inline-flex; align-items: center; gap: .4rem; }
+  .key svg { flex: none; overflow: visible; }
+  .agents2 { display: grid; gap: 3rem; margin-top: 1.5rem; }
+  .agent { min-width: 0; display: flex; flex-direction: column; }
+  .agent h3 { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; }
+  .status { display: inline-flex; align-items: center; gap: .35rem; font: 600 .875rem var(--sans); border: 1px solid var(--control); border-radius: 6px; padding: .1rem .55rem; }
+  .status.few { border-style: dashed; color: var(--muted); }
+  .status svg.i { width: 1rem; height: 1rem; }
+  .averages { margin: .35rem 0 0; }
+  .what { margin: .1rem 0 .5rem; font-size: .875rem; color: var(--muted); }
+
+  .plot { position: relative; height: 12rem; }
+  .plot .drawing { position: absolute; top: 10px; left: 28px; width: calc(100% - 28px); height: calc(100% - 20px); overflow: visible; }
+  .plot .at { overflow: visible; }
+  .plot text { fill: var(--muted); font: .75rem var(--sans); }
+  .defects .grid { stroke: var(--line); stroke-width: 1; }
+  .defects .band { fill: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .defects .limit { stroke: var(--control); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
+  .defects .avg { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .defects .avg-dot { fill: var(--accent); stroke: none; }
+  .defects .pt { fill: var(--ink); stroke: none; }
+  .defects .pt.rebuilt { fill: var(--bg); stroke: var(--ink); stroke-width: 1.3; }
+  .defects .guide { stroke: var(--ink); stroke-width: 1; }
+  .defects .ring { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .hits { position: absolute; top: 0; bottom: 0; left: 28px; right: 0; display: flex; list-style: none; margin: 0; padding: 0; }
+  .hits li { flex: 1; min-width: 0; display: flex; }
+  .hits .bar { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+  /* A column a few pixels wide cannot carry the outline: the plot does, and the ring marks the point. */
+  .hits .bar[aria-pressed=true], .hits .bar:hover { background: transparent; }
+  .hits .bar:focus-visible { outline: none; }
+  .plot:has(.bar:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .axis { display: flex; justify-content: space-between; gap: 1rem; font-size: .75rem; color: var(--muted); padding-left: 1.75rem; }
+  .axis.one { justify-content: center; }
+
+  .point { display: grid; grid-template-columns: 44px 1fr 44px; gap: .5rem; align-items: start; border-top: 1px solid var(--line); margin-top: .75rem; padding-top: .75rem; }
+  .point p { margin: 0; overflow-wrap: anywhere; }
+  .point .body { min-height: 7.5rem; }
+  .point .count { font-weight: 600; }
+  .point a { display: inline-flex; min-height: 44px; min-width: 44px; align-items: center; }
+  .point .meta { font-size: .875rem; color: var(--muted); }
+  .step { width: 44px; height: 44px; border: 1px solid var(--control); background: var(--surface); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+  .step[aria-disabled=true] { border-style: dashed; color: var(--muted); cursor: default; opacity: .55; }
+  .step.prev svg { rotate: 90deg; }
+  .step.next svg { rotate: -90deg; }
+
+  .void { border: 1px dashed var(--control); border-radius: 14px; padding: 1rem; min-height: 12rem; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .void p { margin: .25rem 0; }
+
+  .defects .astable { margin-top: 2rem; }
+  .defects table.data a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; overflow-wrap: anywhere; }
+  .defects table.data th, .defects table.data td { vertical-align: middle; }
+
+  /* Two narrow columns: the sentences may wrap in one and not in the other. */
+  @media (min-width: 760px) and (max-width: 999px) {
+    .averages, .what { min-height: 3.1em; }
+  }
+  @media (min-width: 760px) {
+    .agents2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .defects td[data-l=Fecha] { white-space: nowrap; }
+  }
+  @media (max-width: 759px) {
+    .defects table.data td { align-items: center; }
+  }
+}

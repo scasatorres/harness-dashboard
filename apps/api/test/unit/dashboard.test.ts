@@ -46,6 +46,7 @@ const store: SummaryStore = {
   get: async (id) => sessions.find((s) => s.id === id) ?? null,
   catalog: async () => ({ skills: ['alpha'], preloadedBy: {} }),
   quota: async () => [],
+  defects: async () => ({ rows: [], skippedRows: 0 }),
 }
 
 const all = { period: 'all', project: null, includeTests: false } as const

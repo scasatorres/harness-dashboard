@@ -28,6 +28,7 @@ const app = createApp({
   store: fileStore(config.dataDir),
   vaultDir: config.vaultDir,
   mandatorySkills: config.mandatorySkills,
+  stableDefectsPerPr: config.stableDefectsPerPr,
   webDir,
   collectedAt: () => collectedAt,
 })

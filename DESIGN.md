@@ -79,6 +79,11 @@ Contraste AA. El color nunca es la única señal: Opus es cuadrado y relleno lis
   - sesiones: el periodo anterior no tuvo ninguna.
 - **Gráfico diario:** barras apiladas por modelo (ECharts), desglose al pulsar o enfocar y «Ver como tabla».
 - **Ranking:** nombre, coste, % y barra. El % es sobre el coste asignado a agentes y suma 100.
+- **Defectos por pull request** (al final de Agentes): un gráfico SVG por agente (coder y qa), en dos columnas desde 760 px, con la misma escala vertical (todo el historial del proyecto; mínimo 4, número par). Se carga y falla por su cuenta, también cuando el filtro deja sin resultados la parte de coste.
+  - Cada pull request es un punto con sus defectos graves (bloqueantes e importantes): círculo relleno si se anotó y rombo hueco si se reconstruyó. Línea `accent` con la media de los últimos 10, desde el décimo, y franja bajo el umbral de estable, con leyenda.
+  - Estado, con palabra e icono: «Faltan datos» (menos de 20 pull requests), «Estable» (los últimos 10 y los 10 anteriores no pasan del umbral), «Sin cambios» (difieren en menos de 2 defectos), «Mejora» o «Empeora». El periodo solo cambia qué puntos se ven.
+  - Teclado como el gráfico diario; además, botones de anterior y siguiente, porque las columnas pueden ser muy estrechas. El punto elegido se describe debajo y «Ver como tabla» los reúne.
+  - Vacíos: sin registro; en la nube, que solo se ve en el panel local; agente sin pull requests; periodo sin puntos, con «Ver todo el periodo». Aviso con las filas ilegibles.
 - **Agente genérico** (`general-purpose`): se desglosa por skill («Revisión de seguridad», «Investigación», el nombre de otra skill, «Sin skill» o «Skill desconocida»), sangrado y en `muted` bajo su fila; en el detalle de sesión, la skill va bajo el nombre.
 - **Coste no asignado** (lo que Claude Code cuenta y no asigna a ningún agente): nunca es fila, barra ni columna. Los totales lo incluyen y, solo si es mayor que 0, una línea bajo el total dice cuánto es (en Resumen, bajo las cifras clave). El gráfico diario y su tabla muestran solo lo asignado, y en Resumen lo dice una línea bajo el gráfico.
 - **Tablas:** en móvil, cada fila pasa a bloque con sus etiquetas. La sesión principal es una fila más, sin lanzamientos.

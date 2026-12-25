@@ -35,12 +35,13 @@ export interface AppOptions {
   cloud?: CloudOptions
   vaultDir: string | null
   mandatorySkills: string[]
+  stableDefectsPerPr?: number
   webDir?: string
   collectedAt?: () => string | null
 }
 
 export function createApp(options: AppOptions) {
-  const { store, vaultDir, mandatorySkills, collectedAt, cloud } = options
+  const { store, vaultDir, mandatorySkills, stableDefectsPerPr, collectedAt, cloud } = options
   const app = express()
   app.disable('x-powered-by')
 
@@ -62,7 +63,7 @@ export function createApp(options: AppOptions) {
   }
 
   const syncedAt = cloud && (() => cloud.store.syncedAt())
-  const dashboard = createDashboard({ store, vaultDir, mandatorySkills, collectedAt, syncedAt })
+  const dashboard = createDashboard({ store, vaultDir, mandatorySkills, stableDefectsPerPr, collectedAt, syncedAt })
   dashboardRoutes(app, dashboardController(dashboard))
   // Everything else under /api.
   app.use('/api', notFound)

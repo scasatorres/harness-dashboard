@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Catalog, QuotaReading, SessionSummary } from '@harness-dashboard/shared'
+import type { Catalog, DefectLog, QuotaReading, SessionSummary } from '@harness-dashboard/shared'
 
 export async function ensurePrivateDir(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -47,6 +47,10 @@ export async function readSummaries(dataDir: string): Promise<SessionSummary[]> 
 
 export async function readCatalog(dataDir: string): Promise<Catalog> {
   return (await readJson<Catalog>(join(dataDir, 'catalog.json'))) ?? { skills: [], preloadedBy: {} }
+}
+
+export async function readDefects(dataDir: string): Promise<DefectLog> {
+  return (await readJson<DefectLog>(join(dataDir, 'defects.json'))) ?? { rows: [], skippedRows: 0 }
 }
 
 export async function readQuota(dataDir: string): Promise<QuotaReading[]> {

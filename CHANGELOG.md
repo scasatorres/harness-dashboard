@@ -2,6 +2,18 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.11.0 - 2026-12-25
+
+### Novedades
+
+- Agentes termina con «Defectos por pull request»: un gráfico para coder y otro para qa con los defectos graves (bloqueantes e importantes) de cada pull request, la media de los últimos 10, el estado (faltan datos, estable, sin cambios, mejora o empeora) y la tabla. Los menores se ven en cada punto y en la tabla.
+- Los datos salen de la tabla `Aprendizajes/Agentes/Defectos.md` de tu vault o, sin vault, de `~/.config/claude-harness/agentes/Defectos.md`. Las filas que no se pueden leer se cuentan y se avisa.
+- `config.json` admite `stableDefectsPerPr` (0,5 por defecto): los defectos graves por pull request con los que un agente se considera estable.
+
+### Qué tienes que hacer
+
+- Nada. Sin la nota, la sección dice que todavía no hay registro. El registro de defectos no se envía a la copia en la nube.
+
 ## 0.10.0 - 2026-12-24
 
 ### Novedades

@@ -7,6 +7,7 @@ export function dashboardRoutes(app: Express, controller: DashboardController) {
   app.get('/api/quota', controller.quota)
   app.get('/api/overview', controller.overview)
   app.get('/api/agents', controller.agents)
+  app.get('/api/defects', controller.defects)
   app.get('/api/skills', controller.skills)
   app.get('/api/sessions', controller.sessions)
   app.get('/api/sessions/:id', controller.session)

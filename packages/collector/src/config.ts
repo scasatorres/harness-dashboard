@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_STABLE_DEFECTS_PER_PR } from '@harness-dashboard/shared'
 
 export interface Config {
   home: string
@@ -11,6 +12,9 @@ export interface Config {
   /** Target of the usage digest, or null when disabled or without a vault. */
   digestFile: string | null
   mandatorySkills: string[]
+  /** The table of defects per pull request that the harness writes. */
+  defectsFile: string
+  stableDefectsPerPr: number
 }
 
 const PROJECT_CONFIG = fileURLToPath(new URL('../../../config.json', import.meta.url))
@@ -43,10 +47,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         : join(vaultDir, 'Proyectos/harness-dashboard/Resumen de uso.md')
 
   let mandatorySkills = ['caveman', 'router']
+  let stableDefectsPerPr = DEFAULT_STABLE_DEFECTS_PER_PR
   try {
-    mandatorySkills = JSON.parse(readText(PROJECT_CONFIG)).mandatorySkills ?? mandatorySkills
+    const project = JSON.parse(readText(PROJECT_CONFIG))
+    mandatorySkills = project.mandatorySkills ?? mandatorySkills
+    if (typeof project.stableDefectsPerPr === 'number' && project.stableDefectsPerPr >= 0) {
+      stableDefectsPerPr = project.stableDefectsPerPr
+    }
   } catch {
     // Missing or damaged project config: keep the defaults.
   }
-  return { home, claudeDir, dataDir, vaultDir, digestFile, mandatorySkills }
+  const defectsFile = vaultDir
+    ? join(vaultDir, 'Aprendizajes/Agentes/Defectos.md')
+    : join(home, '.config/claude-harness/agentes/Defectos.md')
+  return { home, claudeDir, dataDir, vaultDir, digestFile, mandatorySkills, defectsFile, stableDefectsPerPr }
 }
