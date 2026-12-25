@@ -2,6 +2,19 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.13.0 - 2026-12-25
+
+### Novedades
+
+- El servicio de envío de macOS se actualiza solo si se instala desde su copia propia, `~/.local/share/harness-dashboard/app`. Antes de enviar mira si `main` ha cambiado y, cuando el despliegue de ese commit ha terminado bien en la CI, prepara la versión nueva aparte (con `npm ci`) y la cambia por la anterior. Si algo falla, envía con la versión anterior y lo anota en `service.log`.
+- Lo que se fusione en `main` se ejecutará en tu Mac sin que nadie lo lance, dependencias incluidas.
+- Instalado desde cualquier otra carpeta, el servicio envía como hasta ahora y no actualiza nada.
+
+### Qué tienes que hacer
+
+- Una sola vez, en la copia: `git pull --ff-only && npm ci && npm run service:install`.
+- Si todavía no tienes copia, créala como explica el README.
+
 ## 0.12.0 - 2026-12-25
 
 ### Novedades

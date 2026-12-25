@@ -1,5 +1,7 @@
-import { chmod, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { chmod, mkdir, readFile, realpath, rename, stat } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installService, uninstallService } from '../src/service'
 import { tempHome } from './fixtures'
@@ -48,13 +50,35 @@ describe('service', () => {
     const plist = await readFile(plistPath(), 'utf8')
     expect(plist).toContain('<key>StartInterval</key><integer>900</integer>')
     expect(plist).toContain('<string>https://panel.example.com/?a=1&amp;b=2</string>')
-    expect(plist).toContain('sync-cli.ts</string>')
+    expect(plist).toContain('service-run.ts</string>')
+    expect(plist).toContain(`<key>PATH</key><string>${dirname(process.execPath)}:/usr/bin:/bin:/usr/sbin:/sbin</string>`)
+    expect(plist).not.toContain('/bin/sh')
     expect(plist).not.toContain(TOKEN)
     expect((await stat(plistPath())).mode & 0o077).toBe(0)
     expect(calls).toEqual([
       ['bootout', 'gui/501/com.harness-dashboard.sync'],
       ['bootstrap', 'gui/501', plistPath()],
     ])
+  })
+
+  it('puts the previous copy back before running it, if an update was cut short', async () => {
+    const data = join(home.home, '.local/share/harness-dashboard')
+    const app = join(data, 'app')
+    await mkdir(app, { recursive: true })
+    await installService({ ...options(), repository: app })
+    const plist = await readFile(plistPath(), 'utf8')
+    expect(plist).toContain(`<key>WorkingDirectory</key><string>${data}</string>`)
+    expect(plist).toContain(`<string>${join(app, 'packages/collector/src/service-run.ts')}</string>`)
+    const list = /<array>([\s\S]*?)<\/array>/.exec(plist)![1]!
+    const [shell, flag, script, folder] = [...list.matchAll(/<string>([\s\S]*?)<\/string>/g)].map((m) =>
+      m[1]!.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&'),
+    )
+    expect(folder).toBe(app)
+    await rename(app, `${app}.old`)
+    // The guard as written, running `pwd` in place of node.
+    const { stdout } = await promisify(execFile)(shell!, [flag!, script!, folder!, 'pwd', '-P'])
+    expect(stdout.trim()).toBe(await realpath(app))
+    await expect(stat(`${app}.old`)).rejects.toThrow()
   })
 
   it('can be repeated, and retries while the previous one is unloading', async () => {

@@ -148,7 +148,18 @@ HARNESS_DASHBOARD_SYNC_URL=https://your-panel.example.com npm run sync
 
 What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes, except that the defect log is replaced as a whole on each change; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
 
-To send automatically, `npm run service:install`.
+### Sending automatically (macOS)
+
+To send every 15 minutes with `launchd`, run `npm run service:install`. To have the service update itself, install it from a copy of its own in the data folder, not from the folder where you develop. From your clone:
+
+```sh
+git clone "$(git remote get-url origin)" ~/.local/share/harness-dashboard/app
+cd ~/.local/share/harness-dashboard/app
+npm ci
+HARNESS_DASHBOARD_SYNC_URL=https://your-panel.example.com npm run service:install
+```
+
+**Whatever is merged into `main` then runs on your Mac without anyone launching it, dependencies included.** Before each delivery the copy compares itself with `main` of its `origin`, which must be on GitHub. When there is a new commit and its `deploy` job has succeeded, the new version is cloned aside, installed with `npm ci` and swapped in; only the `.env` file is carried over, so do not edit anything else there. Without that success (pending, failed or skipped, as in a fork with no deployment configured) it does not update. If something fails, it sends with the previous version and says why in `service.log`. With `HARNESS_DASHBOARD_DATA_DIR`, the copy is `app` inside that folder. The `launchd` agent itself is not rewritten: run `service:install` again if a version says so.
 
 ## Where the data lives
 
