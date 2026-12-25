@@ -8,6 +8,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:17
@@ -32,6 +33,7 @@ jobs:
       - run: npm run test:e2e
   terraform:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
@@ -43,6 +45,7 @@ jobs:
       - run: terraform -chdir=infra validate
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:17
@@ -99,7 +102,9 @@ jobs:
     # The variables say which Vercel project: without them, as in a fork, nothing is published.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VERCEL_PROJECT_ID != ''
     runs-on: ubuntu-latest
-    # One at a time, and never cut short: a later merge waits for this one.
+    timeout-minutes: 10
+    # One at a time: a later merge waits for this one instead of cancelling it. Only the
+    # time limit above cuts a deploy short.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
