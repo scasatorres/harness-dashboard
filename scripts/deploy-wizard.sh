@@ -230,6 +230,37 @@ prepare_database() {
   fi
 }
 
+# Undoes the escaping of the plist written by service.ts.
+unxml() { sed 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g'; }
+
+# Installing from here would point at this folder a service that runs from its own
+# copy, which updates itself. Leaves that one alone, and says how to reinstall it if
+# the address changed. Fails if there is no such service.
+keep_service_copy() {
+  local plist="$HOME/Library/LaunchAgents/com.harness-dashboard.sync.plist" copy settings
+  # Only the service of a dedicated copy is started through a shell.
+  grep -qF '<string>/bin/sh</string>' "$plist" 2>/dev/null || return 1
+  copy=$(sed -n 's|.*<string>\(.*\)/packages/collector/src/service-run.ts</string>.*|\1|p' "$plist")
+  copy=$(printf '%s' "$copy" | unxml)
+  [[ -n "$copy" && "$copy" != "$REPO" ]] || return 1
+  say "El envío automático ya corre desde su copia propia ($copy): no lo toco."
+  grep -qF "<string>$PUBLIC_URL</string>" "$plist" && return 0
+  # The other settings of the installed service, which installing again would drop.
+  settings=$(sed -n "s|.*<key>\(HARNESS_DASHBOARD_[A-Z_]*\)</key><string>\(.*\)</string>.*|\1='\2'|p;
+    s|.*<key>\(CLAUDE_CONFIG_DIR\)</key><string>\(.*\)</string>.*|\1='\2'|p" "$plist" \
+    | grep -v '^HARNESS_DASHBOARD_SYNC_URL=' | unxml | tr '\n' ' ' || true)
+  SKIPPED+=("La dirección ha cambiado: cd '$copy' && ${settings}HARNESS_DASHBOARD_SYNC_URL=$PUBLIC_URL npm run service:install")
+}
+
+offer_service() {
+  if ! keep_service_copy; then
+    say "Instala un agente de launchd que recoge y envía cada 15 minutos, también tras reiniciar."
+    note "Para quitarlo: npm run service:uninstall"
+    if confirm "¿Lo activo?"; then npm run service:install; else note "Más tarde: npm run service:install"; fi
+  fi
+  pause
+}
+
 # Points the Vercel CLI at the project Terraform created, whatever scope the CLI
 # login has. Sets VERCEL_QUERY for later API calls.
 pin_vercel_project() {
@@ -467,12 +498,10 @@ if confirm "¿Envío ahora las cifras y los títulos de tus sesiones a $PUBLIC_U
   pause
 
   stage "Envío automático cada 15 minutos"
-  say "Instala un agente de launchd que recoge y envía cada 15 minutos, también tras reiniciar."
-  note "Para quitarlo: npm run service:uninstall"
-  if confirm "¿Lo activo?"; then npm run service:install; else note "Más tarde: npm run service:install"; fi
-  pause
+  offer_service
 else
-  SKIPPED+=("Primer envío: npm run sync" "Envío automático: npm run service:install")
+  SKIPPED+=("Primer envío: npm run sync")
+  keep_service_copy || SKIPPED+=("Envío automático: npm run service:install")
 fi
 
 finish
