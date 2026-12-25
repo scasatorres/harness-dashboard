@@ -102,6 +102,8 @@ class Total {
   cost = 0
   pricedTokens = 0
   unpricedTokens = 0
+  /** Those that left some of `unpricedTokens`. */
+  unpricedModels = new Set<string>()
   private hasExtra = false
 
   add(bucket: UsageBucket): this {
@@ -112,8 +114,10 @@ class Total {
     this.tokens.cacheRead += bucket.cacheRead
     this.tokens.output += bucket.output
     const cost = bucketCost(bucket)
-    if (cost === null) this.unpricedTokens += count
-    else {
+    if (cost === null) {
+      this.unpricedTokens += count
+      this.unpricedModels.add(bucket.model)
+    } else {
       this.cost += cost
       this.pricedTokens += count
     }
@@ -269,6 +273,7 @@ function agentRows(selection: Selection): AgentRow[] {
   return [...agents]
     .map(([name, count]) => ({
       agent: name,
+      unpricedModels: [...count.total.unpricedModels].sort(),
       isMain: name === MAIN_AGENT,
       launches: name === MAIN_AGENT ? null : count.launches,
       ...figures(count),

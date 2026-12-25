@@ -36,7 +36,7 @@ const sum = (costs: (number | null)[]) => {
 }
 
 /** What building costs against checking it. */
-export function qualitySpend({ agents, unpricedModels }: Pick<AgentsResponse, 'agents' | 'unpricedModels'>): QualitySpend {
+export function qualitySpend({ agents }: Pick<AgentsResponse, 'agents'>): QualitySpend {
   const side = (names: string[]): SpendSide => {
     const list = names.map((agent): AgentSpend => {
       const row = agents.find((a) => a.agent === agent)
@@ -52,12 +52,11 @@ export function qualitySpend({ agents, unpricedModels }: Pick<AgentsResponse, 'a
   const build = side(BUILDERS)
   const check = side(CHECKERS)
   const costUsd = sum([build.costUsd, check.costUsd])
-  const noPrice = new Set(unpricedModels.map((m) => m.model))
   const unpriced = [...build.agents, ...check.agents]
     .filter((a) => a.unpricedTokens > 0)
     .map(({ agent, unpricedTokens }) => ({
       agent,
-      models: agents.find((a) => a.agent === agent)!.models.filter((m) => noPrice.has(m)),
+      models: agents.find((a) => a.agent === agent)!.unpricedModels,
       tokens: unpricedTokens,
     }))
 

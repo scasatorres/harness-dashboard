@@ -196,6 +196,8 @@ export interface AgentRow extends Amount {
   /** Null for the main session. */
   launches: number | null
   models: string[]
+  /** Those of `models` with usage that has no price. */
+  unpricedModels: string[]
   /** Of the cost assigned to agents. */
   sharePercentage: number | null
   /** Only for the generic agent; adds up to this row. */
