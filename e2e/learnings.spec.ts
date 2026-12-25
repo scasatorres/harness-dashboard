@@ -50,12 +50,10 @@ const pending = (page: Page) => region(page, 'Pendiente de ti')
 const agent = (page: Page, name: string) => learn(page).getByRole('group', { name, exact: true })
 const lessons = (page: Page, name: string) => agent(page, name).locator('details:has(> summary dl), li > details')
 const item = (page: Page, text: string) => learn(page).locator('li > details').filter({ hasText: text })
-const SHOTS = '/private/tmp/claude-501/s/627466778343/scratchpad/shots'
 
 async function shots(page: Page, name: string) {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.screenshot({ path: `${SHOTS}/calidad-${name}-${width}.png`, fullPage: true })
     await page.screenshot({ path: `e2e/.screens/calidad-aprendizajes-${name}-${width}.png`, fullPage: true })
   }
 }
