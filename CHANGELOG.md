@@ -7,7 +7,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Novedades
 
 - «Defectos por pull request» avisa de los pull requests sin anotar: los de sesiones donde trabajó coder y que no tienen fila en el registro. No cuentan en los gráficos ni en las medias. No salen las sesiones de pruebas ni las que han tenido actividad en las últimas 24 horas.
-- La copia en la nube muestra los defectos. El envío incluye el registro (fecha, proyecto, enlace del pull request, cifras, origen y cuántas filas no se pueden leer) y sustituye el anterior entero: lo que corrijas o borres en la nota se corrige o se borra también en la nube.
+- La copia en la nube muestra los defectos. El envío incluye el registro (fecha, proyecto, enlace del pull request, cifras, origen y cuántas filas no se pueden leer) y sustituye el anterior entero: lo que corrijas o borres en la nota se corrige o se borra también en la nube. Si se pierde el estado del envío y la nota queda vacía, hace falta `npm run sync -- --all`.
 
 ### Qué tienes que hacer
 

@@ -142,6 +142,13 @@ describe('unlogged pull requests', () => {
     expect(unlogged([session('a', [pr(7)])], rows)).toEqual([])
   })
 
+  it('takes as logged an address pasted with a subpage, a query or a fragment', () => {
+    for (const end of ['/files', '?w=1', '#issuecomment-1', '/commits/abc?diff=split']) {
+      const rows = [{ ...row(1, null), pr: `https://example.com/demo/pull/7${end}` }]
+      expect(unlogged([session('a', [pr(7), pr(70)])], rows), end).toEqual([70])
+    }
+  })
+
   it('leaves out tests, even when included, and sessions active in the last 24 hours', () => {
     const recent = new Date(NOW.getTime() - 23 * 3_600_000).toISOString()
     const old = new Date(NOW.getTime() - 25 * 3_600_000).toISOString()

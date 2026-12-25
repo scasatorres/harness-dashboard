@@ -56,8 +56,13 @@ export function defectStatus(points: DefectPoint[], threshold: number): DefectSt
 /** A session with activity this recent may still have its review, and its row, to come. */
 const IN_PROGRESS_MS = 24 * 60 * 60 * 1000
 
-/** One address can be written with or without the trailing slash, and in any case. */
-const prKey = (url: string) => url.replace(/\/+$/, '').toLowerCase()
+/** The pull request behind an address pasted from any of its pages, in any case. */
+const prKey = (url: string) =>
+  url
+    .toLowerCase()
+    .replace(/[?#].*$/, '')
+    .replace(/(\/pull\/\d+)\/.*$/, '$1')
+    .replace(/\/+$/, '')
 
 /**
  * Pull requests that coder worked on and the log lacks, newest first. They are
