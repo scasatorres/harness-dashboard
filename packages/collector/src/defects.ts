@@ -69,7 +69,7 @@ export function parseDefects(markdown: string): DefectLog {
       interrupted = true
       continue
     }
-    if (line.startsWith('#') || /^(```|~~~)/.test(line) || (interrupted && !line.startsWith('|') && cellsOf(line).length < 3)) break
+    if (line.startsWith('#') || /^(```|~~~)/.test(line) || (interrupted && !line.startsWith('|') && !/^\d{4}-\d{2}-\d{2}$/.test(cellsOf(line)[0]!))) break
     // Another table starts here.
     if (interrupted && isDelimiter(lines[i + 1] ?? '')) break
     const row = rowOf(line)

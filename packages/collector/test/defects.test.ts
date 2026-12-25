@@ -77,6 +77,11 @@ describe('defect note', () => {
     expect(log.skippedRows).toBe(1)
   })
 
+  it('does not take later prose with pipes for a row', async () => {
+    await home.put(NOTE, `${HEAD}| 2026-12-01 | demo | ${URL}/1 | 0/1/0 | — | anotada |\n\nVer [[Coder|coder]] y [[QA|qa]]\n`)
+    expect((await collected()).skippedRows).toBe(0)
+  })
+
   it('keeps what it had when the note cannot be read', async () => {
     const file = await home.put(NOTE, `${HEAD}| 2026-12-01 | demo | ${URL}/1 | 0/1/0 | — | anotada |\n`)
     expect((await collected()).rows).toHaveLength(1)
