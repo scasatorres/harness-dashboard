@@ -30,7 +30,8 @@ variable "database_url" {
 variable "database_url_version" {
   description = "Raise it to send the database URL again, such as after changing its password."
   type        = number
-  default     = 1
+  # 2: the role of the API instead of the owner.
+  default = 2
 }
 
 variable "ingest_token" {

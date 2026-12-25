@@ -201,6 +201,35 @@ vercel_api() {
     | curl -K - -fsS --max-time 30 "https://api.vercel.com$1"
 }
 
+# The owner connection of the database, through the Neon pooler. The API key goes
+# through stdin, out of the process list.
+neon_owner_url() {
+  local project
+  project=$(jq -r 'first(.resources[] | select(.type == "neon_project") | .instances[0].attributes.id) // empty' "$STATE")
+  [[ -n "$project" ]] || return 1
+  printf 'header = "Authorization: Bearer %s"\n' "$NEON_API_KEY" \
+    | curl -K - -fsS --max-time 30 "https://console.neon.tech/api/v2/projects/$project/connection_uri?database_name=harness&role_name=harness&pooled=true" \
+    | jq -r '.uri // empty'
+}
+
+# Migrates as the owner, prepares the role of the API and, if wanted, gives the CI
+# the owner connection. Nothing is published unless all of it works.
+prepare_database() {
+  local owner_url
+  owner_url=$(neon_owner_url) && [[ -n "$owner_url" ]] \
+    || { warn "No he podido obtener la conexión de la base en Neon. No he publicado nada."; exit 1; }
+  unset NEON_API_KEY
+  MIGRATION_DATABASE_URL="$owner_url" npm run db:release \
+    || { warn "No he podido preparar la base de datos. No he publicado nada: corrige el error de arriba y vuelve a ejecutar."; exit 1; }
+  say "El CI necesita la conexión de propietario para aplicar las migraciones al fusionar."
+  if confirm "¿Guardo en GitHub el secreto MIGRATION_DATABASE_URL (con gh)?"; then
+    printf '%s' "$owner_url" | gh secret set MIGRATION_DATABASE_URL \
+      || { warn "No he podido guardar el secreto. No he publicado nada: comprueba «gh auth status» y vuelve a ejecutar."; exit 1; }
+  else
+    SKIPPED+=("Para publicar al fusionar, el secreto MIGRATION_DATABASE_URL: ver «Publicar al fusionar» en docs/puesta-en-marcha.md")
+  fi
+}
+
 # Points the Vercel CLI at the project Terraform created, whatever scope the CLI
 # login has. Sets VERCEL_QUERY for later API calls.
 pin_vercel_project() {
@@ -312,7 +341,7 @@ forget_keys() {
 run_wizard() {
 if [[ "${1:-}" == --olvidar-claves ]]; then forget_keys; return 0; fi
 
-TOTAL_STAGES=9
+TOTAL_STAGES=10
 
 # Keys exported in the calling shell must not reach npm.
 export -n NEON_API_KEY VERCEL_API_TOKEN
@@ -396,11 +425,15 @@ say "Compruebo que no quedan cambios pendientes."
 terraform -chdir=infra plan -detailed-exitcode >/dev/null \
   && say "Sin cambios pendientes." \
   || warn "El plan propone cambios o ha fallado: revísalo con «terraform -chdir=infra plan»."
-# npx does not need the keys: the Vercel token stays only for the checks below.
-unset NEON_API_KEY
-export -n VERCEL_API_TOKEN
+# npm and npx do not need the keys: they stay only for the calls to Neon and Vercel.
+export -n NEON_API_KEY VERCEL_API_TOKEN
 PUBLIC_URL="$(terraform -chdir=infra output -raw public_url)"
 pin_vercel_project
+pause
+
+stage "Base de datos: migraciones y rol de la API"
+say "Aplico las migraciones y preparo harness_app, el rol de la API, que no puede cambiar las tablas."
+prepare_database
 pause
 
 stage "Despliegue en Vercel"
