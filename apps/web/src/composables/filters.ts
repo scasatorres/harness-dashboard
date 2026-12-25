@@ -4,7 +4,7 @@ import { NavigationFailureType, START_LOCATION, isNavigationFailure, useRouter, 
 
 export const DEFAULT_FILTERS: Filters = { period: '7d', project: null, includeTests: false }
 
-/** Shared by the four screens while the panel is open. */
+/** Shared by every screen while the panel is open. */
 export const filters = reactive<Filters>({ ...DEFAULT_FILTERS })
 
 /** The period as the address writes it; the default one is not written. */

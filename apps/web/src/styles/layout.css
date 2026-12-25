@@ -156,19 +156,29 @@
       gap: .25rem;
     }
   }
-  /* Between the two cuts the four sections only fit without their icons. */
+  /* Between the two cuts the five sections only fit without their icons. */
   @media (min-width:760px) and (max-width:999px) {
     .top .wrap {
-      gap: .75rem;
+      gap: .5rem;
+    }
+    .top nav {
+      gap: 0;
     }
     .top nav svg {
       display: none;
     }
     .top nav a {
-      padding: 0 .5rem;
+      padding: 0 .3rem;
     }
     .brand {
       font-size: 1.05rem;
+      white-space: nowrap;
+    }
+  }
+  /* Up to here five sections with icons need tighter sides to leave the header on one line. */
+  @media (min-width:1000px) and (max-width:1099px) {
+    .top nav a {
+      padding: 0 .625rem;
     }
   }
   @media (min-width:760px) {

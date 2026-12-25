@@ -1,4 +1,4 @@
-/* Section «Defectos por pull request» of Agentes. */
+/* Section «Defectos por pull request» of Calidad. */
 @layer components {
   .defects > .note { margin: .25rem 0; }
   .unlogged p { margin: 0; }

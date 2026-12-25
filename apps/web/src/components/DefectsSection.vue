@@ -1,38 +1,34 @@
 <script setup lang="ts">
 import type { DefectsResponse } from '@harness-dashboard/shared'
-import { nextTick, ref, watch } from 'vue'
-import { filters } from '../composables/filters'
+import { ref } from 'vue'
+import { PERIOD_PHRASE, filters } from '../composables/filters'
+import { useKeepFocus } from '../composables/focus'
 import { useMeta } from '../composables/meta'
 import { isCloud } from '../composables/session'
-import { useResource } from '../composables/useResource'
-import { withFilters } from '../lib/api'
-import { breakdown, formatThreshold, originOf, prLabel, unloggedLabel } from '../lib/defects'
-import { formatWeekdayDate, plural } from '../lib/format'
+import type { ResourceHandle } from '../composables/useResource'
+import { breakdown, formatThreshold, originOf, prLabel } from '../lib/defects'
+import { formatInt, formatPercent, formatWeekdayDate } from '../lib/format'
 import DefectsChart from './DefectsChart.vue'
 
+/** Owned by the screen, which also takes the status and the pending items from it. */
+const props = defineProps<{ defects: ResourceHandle<DefectsResponse> }>()
 const meta = useMeta()
-/** Loads and fails on its own: the rest of the screen does not depend on it. */
-const defects = useResource<DefectsResponse>(() => withFilters('/api/defects', filters))
-const data = defects.data
+const data = props.defects.data
+const error = props.defects.error
 const AGENTS = ['coder', 'qa'] as const
-/** Unlogged pull requests in sight; the rest are folded. */
-const SHOWN = 3
 
 const section = ref<HTMLElement>()
-// An answer may remove the focused control, such as «Reintentar»: the focus stays in the section.
-watch([data, defects.error], async () => {
-  if (!section.value?.contains(document.activeElement)) return
-  await nextTick()
-  if (document.activeElement === document.body) section.value?.focus({ preventScroll: true })
-})
+useKeepFocus(section, [data, error])
+
+const percent = (part: number, of: number) => formatPercent((part / of) * 100, 0)
 </script>
 
 <template>
   <section ref="section" class="defects" aria-labelledby="defects-title" tabindex="-1">
-    <div class="sh"><h2 id="defects-title">Defectos por pull request</h2></div>
+    <div class="sh"><h2 id="defects-title" tabindex="-1">Defectos por pull request</h2></div>
 
-    <div v-if="!data && defects.error.value" class="notice" role="alert">
-      <p><strong>No se han podido leer los defectos.</strong> El resto de Agentes no cambia.</p>
+    <div v-if="!data && error" class="notice" role="alert">
+      <p><strong>No se han podido leer los defectos.</strong> El resto de Calidad no cambia.</p>
       <button type="button" class="link" @click="defects.reload()">Reintentar</button>
     </div>
     <div v-else-if="!data" class="loading" role="status">
@@ -41,7 +37,7 @@ watch([data, defects.error], async () => {
       <div class="skel"></div>
     </div>
     <template v-else>
-      <div v-if="defects.error.value" class="notice" role="alert">
+      <div v-if="error" class="notice" role="alert">
         <strong>No se han podido actualizar los defectos.</strong> Se muestran los últimos leídos.
         <button type="button" class="link" @click="defects.reload()">Reintentar</button>
       </div>
@@ -61,27 +57,11 @@ watch([data, defects.error], async () => {
           <code>{{ meta.data.value?.vaultAvailable ? 'Aprendizajes/Agentes/Defectos.md' : '~/.config/claude-harness/agentes/Defectos.md' }}</code>.
         </template>
       </p>
-      <div v-if="data.logged && data.unlogged.length" class="notice unlogged">
-        <p>
-          <strong>{{ plural(data.unlogged.length, 'pull request sin anotar', 'pull requests sin anotar') }}.</strong>
-          No {{ data.unlogged.length === 1 ? 'cuenta' : 'cuentan' }} en los gráficos ni en las medias.
-        </p>
-        <ul>
-          <li v-for="pr in data.unlogged.slice(0, SHOWN)" :key="pr.url">
-            <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
-          </li>
-        </ul>
-        <details v-if="data.unlogged.length > SHOWN">
-          <summary>Ver los otros {{ data.unlogged.length - SHOWN }}</summary>
-          <ul>
-            <li v-for="pr in data.unlogged.slice(SHOWN)" :key="pr.url">
-              <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
-            </li>
-          </ul>
-        </details>
+      <div v-if="!data.logged && data.skippedRows" class="empty">
+        <p><strong>El registro de defectos no se puede leer.</strong></p>
+        <p>Ninguna de sus filas es válida. Cuando se corrijan, aquí saldrán los gráficos.</p>
       </div>
-
-      <div v-if="!data.logged" class="empty">
+      <div v-else-if="!data.logged" class="empty">
         <p><strong>Todavía no hay registro de defectos.</strong></p>
         <p>
           Claude anota una fila por cada pull request en el que trabajan coder o qa, al acabar su revisión. Se guarda en
@@ -149,6 +129,69 @@ watch([data, defects.error], async () => {
             </tbody>
           </table>
         </details>
+
+        <div v-if="data.total.prs" class="bproj">
+          <div class="narrow">
+            <h3>Por proyecto</h3>
+            <p class="clean">
+              <strong>{{ percent(data.total.clean, data.total.prs) }}</strong> de pull requests limpios:
+              {{ formatInt(data.total.clean) }} de {{ formatInt(data.total.prs) }} {{ PERIOD_PHRASE[data.filters.period] }}.
+            </p>
+            <p class="what">Limpio: trabajaron coder o qa y ninguno tiene defectos bloqueantes ni importantes.</p>
+            <table class="data projects">
+              <caption class="vh">Defectos graves y pull requests limpios por proyecto</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Proyecto</th>
+                  <th scope="col" class="n">Pull requests</th>
+                  <th v-for="agent in AGENTS" :key="agent" scope="col" class="n">Graves de {{ agent }}</th>
+                  <th scope="col" class="n">Limpios</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in data.projects" :key="item.project">
+                  <th scope="row">{{ item.project }}</th>
+                  <td data-l="Pull requests" class="n">{{ formatInt(item.prs) }}</td>
+                  <td v-for="agent in AGENTS" :key="agent" :data-l="`Graves de ${agent}`" class="n">
+                    <span v-if="item[agent] === null" class="muted">no trabajó</span>
+                    <template v-else>{{ formatInt(item[agent]) }}</template>
+                  </td>
+                  <td data-l="Limpios" class="n">
+                    <span>{{ formatInt(item.clean) }} <span class="muted">({{ percent(item.clean, item.prs) }})</span></span>
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot v-if="data.projects.length > 1">
+                <tr>
+                  <th scope="row">Total</th>
+                  <td data-l="Pull requests" class="n">{{ formatInt(data.total.prs) }}</td>
+                  <td v-for="agent in AGENTS" :key="agent" :data-l="`Graves de ${agent}`" class="n">
+                    <span v-if="data.total[agent] === null" class="muted">no trabajó</span>
+                    <template v-else>{{ formatInt(data.total[agent]) }}</template>
+                  </td>
+                  <td data-l="Limpios" class="n">
+                    <span>
+                      {{ formatInt(data.total.clean) }}
+                      <span class="muted">({{ percent(data.total.clean, data.total.prs) }})</span>
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+        <div v-else class="empty">
+          <p>Ningún pull request de coder o qa {{ PERIOD_PHRASE[data.filters.period] }}: no hay cifras por proyecto.</p>
+          <!-- Without any pull request in the whole history, a longer period would show nothing either. -->
+          <button
+            v-if="data.filters.period !== 'all' && AGENTS.some((a) => data!.agents[a].lastDate !== null)"
+            type="button"
+            class="link"
+            @click="filters.period = 'all'"
+          >
+            Ver todo el periodo
+          </button>
+        </div>
       </template>
     </template>
   </section>

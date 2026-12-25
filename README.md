@@ -22,9 +22,9 @@ All data shown is invented.
 
 <img src="docs/screenshots/overview-mobile-dark.png" alt="Overview on a 375 px phone, dark theme" width="300">
 
-Four screens (Overview, Agents, Skills and Sessions), in light and dark, down to 375 px wide.
+Five screens (Overview, Agents, Skills, Quality and Sessions), in light and dark, down to 375 px wide.
 
-The Agents screen also ends with the defects per pull request of the `coder` and `qa` agents, and whether they are improving. It needs the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)), and lists the pull requests worked on by `coder` that are missing from it. The cloud copy shows it too.
+The Quality screen follows the `coder` and `qa` agents: their status, serious defects per pull request and whether they are improving, the share of pull requests without serious defects and the figures per project, and what building (`coder`) costs against checking (`qa` and `pr-reviewer`). The spend leaves out `designer`, the main session and Codex. The defect figures need the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)); the screen also lists the pull requests worked on by `coder` that are missing from it. The cloud copy shows it too.
 
 ## What it shows technically
 

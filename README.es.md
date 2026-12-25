@@ -22,9 +22,9 @@ Todos los datos que se ven son inventados.
 
 <img src="docs/screenshots/overview-mobile-dark.png" alt="Resumen en un móvil de 375 px, en oscuro" width="300">
 
-Cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px.
+Cinco pantallas (Resumen, Agentes, Skills, Calidad y Sesiones), en claro y oscuro, también a 375 px.
 
-Agentes acaba además con los defectos por pull request de los agentes `coder` y `qa` y si van mejorando. Necesita la tabla que escribe el harness de Claude Code (ver [Dónde están los datos](#dónde-están-los-datos)) y lista los pull requests en los que trabajó `coder` que faltan en ella. La copia en la nube también lo muestra.
+Calidad sigue a los agentes `coder` y `qa`: su estado, los defectos graves por pull request y si van mejorando, el porcentaje de pull requests sin defectos graves y las cifras por proyecto, y lo que cuesta construir (`coder`) frente a comprobar (`qa` y `pr-reviewer`). Ese gasto no incluye `designer`, la sesión principal ni Codex. Las cifras de defectos necesitan la tabla que escribe el harness de Claude Code (ver [Dónde están los datos](#dónde-están-los-datos)); la pantalla lista además los pull requests en los que trabajó `coder` que faltan en ella. La copia en la nube también lo muestra.
 
 ## Qué muestra técnicamente
 

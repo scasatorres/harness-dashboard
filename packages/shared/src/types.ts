@@ -389,6 +389,16 @@ export interface AgentDefects {
   points: DefectPoint[]
 }
 
+/** Pull requests of the period that coder or qa worked on. */
+export interface DefectTally {
+  prs: number
+  /** Without blocking or important defects from either. */
+  clean: number
+  /** Serious defects; null if the agent worked on none of them. */
+  coder: number | null
+  qa: number | null
+}
+
 export interface DefectsResponse extends Synced {
   filters: Filters
   /** Serious defects per pull request at or under which an agent counts as stable. */
@@ -403,6 +413,9 @@ export interface DefectsResponse extends Synced {
   rows: DefectRow[]
   /** Pull requests of the project that the log lacks, newest first; the period does not apply. */
   unlogged: PullRequest[]
+  total: DefectTally
+  /** Those with pull requests in `total`, the one with most serious defects first. */
+  projects: (DefectTally & { project: string })[]
 }
 
 export interface MetaResponse extends Synced {
