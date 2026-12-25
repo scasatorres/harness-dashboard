@@ -23,7 +23,7 @@ describe('vercel build', () => {
     expect(config.version).toBe(3)
     expect(config.routes[0].headers['Content-Security-Policy']).toContain("default-src 'self'")
     expect(config.routes.slice(1)).toEqual([
-      { src: '^/server/?$', status: 404 },
+      { src: '^/server/?$', dest: '/index.html', status: 404 },
       { src: '^/api(/.*)?$', dest: '/server' },
       { src: '^/$', dest: '/index.html' },
       { handle: 'filesystem' },
