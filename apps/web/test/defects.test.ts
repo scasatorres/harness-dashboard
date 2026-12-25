@@ -52,6 +52,18 @@ describe('defects section', () => {
     expect(text).toContain('2 filas del registro no se pueden leer')
   })
 
+  it('explains what is serious above the warning of skipped rows', async () => {
+    const text = (await show([row(1, 1)], { skippedRows: 1 })).text()
+    expect(text.indexOf('Graves son')).toBeLessThan(text.indexOf('no se puede leer'))
+  })
+
+  it('names the month in every date', async () => {
+    const wrapper = await show([row(1, 0), row(2, 1)])
+    expect(wrapper.get('.axis').text()).toContain('1 ene 2020')
+    expect(wrapper.get('.point .body').text()).toContain('jue, 2 ene 2020')
+    expect(wrapper.get('table').text()).toContain('jue, 2 ene 2020')
+  })
+
   it('fails on its own, with a retry', async () => {
     const wrapper = await show([], { fail: () => true })
     expect(wrapper.get('[role=alert]').text()).toContain('No se han podido leer los defectos')

@@ -1,6 +1,6 @@
 import { seriousDefects, type DefectCounts, type DefectPoint, type DefectRow, type DefectStatus } from '@harness-dashboard/shared'
 import type { IconName } from '../components/AppIcon.vue'
-import { formatDay, plural } from './format'
+import { formatWeekdayDate, plural } from './format'
 
 const ONE = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const UP_TO_TWO = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 })
@@ -30,4 +30,4 @@ export const seriousPhrase = (c: DefectCounts) => plural(seriousDefects(c), 'def
 export const originOf = (row: DefectRow) => (row.reconstructed ? 'reconstruida' : 'anotada')
 
 export const pointDescription = (p: DefectPoint, now = new Date()) =>
-  `${formatDay(p.date, now)}, ${prLabel(p)}: ${breakdown(p.counts)}${p.reconstructed ? ', reconstruida' : ''}`
+  `${formatWeekdayDate(p.date, now)}, ${prLabel(p)}: ${breakdown(p.counts)}${p.reconstructed ? ', reconstruida' : ''}`

@@ -7,7 +7,7 @@ import { isCloud } from '../composables/session'
 import { useResource } from '../composables/useResource'
 import { withFilters } from '../lib/api'
 import { breakdown, formatThreshold, originOf, prLabel } from '../lib/defects'
-import { formatDay } from '../lib/format'
+import { formatWeekdayDate } from '../lib/format'
 import DefectsChart from './DefectsChart.vue'
 
 const meta = useMeta()
@@ -43,6 +43,10 @@ watch([data, defects.error], async () => {
         <strong>No se han podido actualizar los defectos.</strong> Se muestran los últimos leídos.
         <button type="button" class="link" @click="defects.reload()">Reintentar</button>
       </div>
+      <p v-if="data.logged" class="note">
+        Graves son los bloqueantes y los importantes. Los menores no entran en los gráficos: están en cada punto y en la
+        tabla.
+      </p>
       <p v-if="data.skippedRows" class="notice">
         <strong>
           {{ data.skippedRows === 1 ? '1 fila del registro no se puede leer' : `${data.skippedRows} filas del registro no se pueden leer` }}
@@ -63,10 +67,6 @@ watch([data, defects.error], async () => {
         </p>
       </div>
       <template v-else>
-        <p class="note">
-          Graves son los bloqueantes y los importantes. Los menores no entran en los gráficos: están en cada punto y en la
-          tabla.
-        </p>
         <div class="legend">
           <span class="key">
             <svg width="14" height="12" aria-hidden="true"><circle class="pt" cx="7" cy="6" r="4" /></svg>PR anotado
@@ -115,7 +115,7 @@ watch([data, defects.error], async () => {
                 <th scope="row">
                   <a :href="row.pr" target="_blank" rel="noopener noreferrer">{{ prLabel(row) }}</a>
                 </th>
-                <td data-l="Fecha">{{ formatDay(row.date) }}</td>
+                <td data-l="Fecha">{{ formatWeekdayDate(row.date) }}</td>
                 <td v-for="agent in AGENTS" :key="agent" :data-l="agent">
                   <template v-if="row[agent]">{{ breakdown(row[agent]) }}</template>
                   <span v-else class="muted">no trabajó</span>

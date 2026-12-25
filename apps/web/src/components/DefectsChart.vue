@@ -3,7 +3,7 @@ import { seriousDefects, type AgentDefects, type DefectAgent, type Period } from
 import { computed, nextTick, ref } from 'vue'
 import { PERIOD_LABEL, filters } from '../composables/filters'
 import { STATUS, breakdown, formatAverage, pointDescription, prLabel, seriousPhrase } from '../lib/defects'
-import { formatDay, plural } from '../lib/format'
+import { formatDate, formatWeekdayDate, plural } from '../lib/format'
 import AppIcon from './AppIcon.vue'
 
 const WHAT: Record<DefectAgent, string> = {
@@ -91,7 +91,7 @@ const averageLine = computed(() =>
     <div v-else-if="!point" class="void">
       <p>
         Ningún pull request de {{ agent }} en los últimos {{ PERIOD_LABEL[period] }}. El último es del
-        {{ formatDay(defects.lastDate) }}.
+        {{ formatDate(defects.lastDate) }}.
       </p>
       <button type="button" class="link" @click="showAll">Ver todo el periodo</button>
     </div>
@@ -137,8 +137,8 @@ const averageLine = computed(() =>
         </ol>
       </div>
       <div class="axis" :class="{ one: points.length === 1 }">
-        <span>{{ formatDay(points[0]!.date) }}</span>
-        <span v-if="points.length > 1">{{ formatDay(points.at(-1)!.date) }}</span>
+        <span>{{ formatDate(points[0]!.date) }}</span>
+        <span v-if="points.length > 1">{{ formatDate(points.at(-1)!.date) }}</span>
       </div>
       <div class="point">
         <button
@@ -154,7 +154,7 @@ const averageLine = computed(() =>
           <p><a :href="point.pr" target="_blank" rel="noopener noreferrer">{{ prLabel(point) }}</a></p>
           <p class="count">{{ seriousPhrase(point.counts) }}</p>
           <p class="meta">{{ breakdown(point.counts) }}</p>
-          <p class="meta">{{ formatDay(point.date) }}{{ point.reconstructed ? ', reconstruida' : '' }}</p>
+          <p class="meta">{{ formatWeekdayDate(point.date) }}{{ point.reconstructed ? ', reconstruida' : '' }}</p>
           <p v-if="point.average !== null" class="meta">Media de los 10 hasta aquí: {{ formatAverage(point.average) }}</p>
         </div>
         <button

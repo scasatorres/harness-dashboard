@@ -71,6 +71,16 @@ export function formatDay(day: string, now = new Date()): string {
   return `${date.getDate()} ${month}${year}`
 }
 
+/** "24 dic", with the year if it is another one; the month is always there. */
+export function formatDate(day: string, now = new Date()): string {
+  const date = dayDate(day)
+  const year = date.getFullYear() === now.getFullYear() ? '' : ` ${date.getFullYear()}`
+  return `${date.getDate()} ${MONTH.format(date).replace('.', '')}${year}`
+}
+
+/** "jue, 24 dic". */
+export const formatWeekdayDate = (day: string, now = new Date()) => `${weekdayOf(dayDate(day))}, ${formatDate(day, now)}`
+
 /** "del 16 al 22 dic", or "del 28 nov al 4 dic" across months. */
 export function formatRange(from: string, to: string, now = new Date()): string {
   const part = (day: string) => {
