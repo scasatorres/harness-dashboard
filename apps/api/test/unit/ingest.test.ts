@@ -38,3 +38,30 @@ describe('ingest service', () => {
     expect(save).not.toHaveBeenCalled()
   })
 })
+
+describe('the defect log in a body', () => {
+  const counts = { blocking: 0, important: 1, minor: 2 }
+  const row = { date: '2026-03-10', project: 'demo', pr: 'https://example.com/demo/pull/1', coder: counts, qa: null, reconstructed: false }
+  const parse = (change: object, log: object = {}) => parseIngest({ defects: { rows: [{ ...row, ...change }], skippedRows: 0, ...log } })
+
+  it('is accepted as it is', () => {
+    expect(parse({})).toHaveProperty('payload')
+    expect(parseIngest({ defects: { rows: [], skippedRows: 0 } })).toHaveProperty('payload')
+  })
+
+  it.each([
+    ['an http address', { pr: 'http://example.com/demo/pull/1' }],
+    ['a script address', { pr: 'javascript:alert(1)' }],
+    ['a negative count', { coder: { ...counts, minor: -1 } }],
+    ['an unknown field in a row', { note: 'x' }],
+    ['an unknown field in the counts', { qa: { ...counts, note: 'x' } }],
+    ['a date that does not exist', { date: '2026-02-30' }],
+  ])('is rejected with %s', (_, change) => {
+    expect(parse(change)).toHaveProperty('invalid')
+  })
+
+  it('is rejected with a negative number of skipped rows or an unknown field', () => {
+    expect(parse({}, { skippedRows: -1 })).toHaveProperty('invalid')
+    expect(parse({}, { path: 'x' })).toHaveProperty('invalid')
+  })
+})

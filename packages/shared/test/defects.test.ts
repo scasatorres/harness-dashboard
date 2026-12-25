@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDefects, defectStatus, type DefectPoint, type DefectRow, type Filters } from '../src'
+import { buildDefects, defectStatus, type DefectPoint, type DefectRow, type Filters, type UsageSummary } from '../src'
 
 // Everything here is invented.
 const NOW = new Date('2026-12-20T12:00:00')
@@ -18,7 +18,7 @@ const row = (day: number, coder: number | null, qa: number | null = null, projec
 // Sums of the last 10: up to the 10th, 17; up to the 11th, 19; up to the 12th, 17.
 const TWELVE = [3, 2, 4, 1, 0, 2, 1, 3, 0, 1, 5, 0].map((n, i) => row(i + 1, n))
 const build = (rows: DefectRow[], filters: Partial<Filters> = {}) =>
-  buildDefects({ rows, skippedRows: 0 }, { ...all, ...filters }, 0.5, NOW)
+  buildDefects({ rows, skippedRows: 0 }, [], { ...all, ...filters }, 0.5, NOW)
 
 describe('points and moving average', () => {
   it('draws 12 known rows, with the average from the 10th on', () => {
@@ -110,5 +110,65 @@ describe('filters', () => {
 
 it('keeps a threshold above every point inside the scale', () => {
   const filters = { period: 'all', project: null, includeTests: false } as const
-  expect(buildDefects({ rows: [], skippedRows: 0 }, filters, 7.5).scaleMax).toBe(8)
+  expect(buildDefects({ rows: [], skippedRows: 0 }, [], filters, 7.5).scaleMax).toBe(8)
+})
+
+describe('unlogged pull requests', () => {
+  const pr = (number: number, repo = 'demo') => ({ number, url: `https://example.com/${repo}/pull/${number}`, repository: `acme/${repo}` })
+  const part = (agent: string, lastAt: string | null, prs: ReturnType<typeof pr>[] = []) => ({
+    agent, firstAt: lastAt, lastAt, prs,
+    usage: [], skills: [], skippedLines: 0, aiTitle: null, customTitle: null, costState: null, foreignMessages: false,
+  })
+  const session = (
+    id: string,
+    prs: ReturnType<typeof pr>[],
+    { lastAt = '2026-12-10T10:00:00Z', agent = 'coder', project = 'demo', isTest = false } = {},
+  ): UsageSummary => ({ schemaVersion: 4, id, project, isTest, parts: { main: part('main', lastAt, prs), 'sub-1': part(agent, lastAt) } })
+  const unlogged = (sessions: UsageSummary[], rows = [row(1, 0)], filters: Partial<Filters> = {}) =>
+    buildDefects({ rows, skippedRows: 0 }, sessions, { ...all, ...filters }, 0.5, NOW).unlogged.map((p) => p.number)
+
+  it('lists those of coder sessions that have no row, newest first and once', () => {
+    const sessions = [
+      session('a', [pr(7)], { lastAt: '2026-12-05T10:00:00Z' }),
+      session('b', [pr(8), pr(1)], { lastAt: '2026-12-10T10:00:00Z' }),
+      session('c', [pr(7)], { lastAt: '2026-12-12T10:00:00Z' }),
+      session('d', [pr(9)], { agent: 'qa' }),
+    ]
+    expect(unlogged(sessions)).toEqual([7, 8])
+  })
+
+  it('takes as logged a row without coder, with a trailing slash or in other case', () => {
+    const rows = [{ ...row(1, null), pr: 'https://Example.com/Demo/pull/7/' }]
+    expect(unlogged([session('a', [pr(7)])], rows)).toEqual([])
+  })
+
+  it('takes as logged an address pasted with a subpage, a query or a fragment', () => {
+    for (const end of ['/files', '?w=1', '#issuecomment-1', '/commits/abc?diff=split']) {
+      const rows = [{ ...row(1, null), pr: `https://example.com/demo/pull/7${end}` }]
+      expect(unlogged([session('a', [pr(7), pr(70)])], rows), end).toEqual([70])
+    }
+  })
+
+  it('leaves out tests, even when included, and sessions active in the last 24 hours', () => {
+    const recent = new Date(NOW.getTime() - 23 * 3_600_000).toISOString()
+    const old = new Date(NOW.getTime() - 25 * 3_600_000).toISOString()
+    const active = session('a', [pr(7)])
+    active.parts['sub-2'] = part('qa', recent)
+    const sessions = [active, session('b', [pr(8)], { isTest: true }), session('c', [pr(9)], { lastAt: old })]
+    expect(unlogged(sessions, undefined, { includeTests: true })).toEqual([9])
+  })
+
+  it('follows the project of the session and not the period', () => {
+    const sessions = [session('a', [pr(7)]), session('b', [pr(8, 'other')], { project: 'other' })]
+    expect(unlogged(sessions, undefined, { project: 'other', period: '7d' })).toEqual([8])
+    expect(unlogged(sessions, undefined, { period: '7d' })).toEqual([8, 7])
+  })
+
+  it('never counts in the series, and says nothing without a log', () => {
+    const response = buildDefects({ rows: [row(1, 2)], skippedRows: 0 }, [session('a', [pr(7)])], all, 0.5, NOW)
+    expect(response.unlogged).toHaveLength(1)
+    expect(response.agents.coder.points).toHaveLength(1)
+    expect(response.rows).toHaveLength(1)
+    expect(unlogged([session('a', [pr(7)])], [])).toEqual([])
+  })
 })

@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
-import { buildDefects, type DefectRow, type Period } from '@harness-dashboard/shared'
+import { buildDefects, type DefectRow, type Period, type UsageSummary } from '@harness-dashboard/shared'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import DefectsSection from '../src/components/DefectsSection.vue'
 import { DEFAULT_FILTERS, filters } from '../src/composables/filters'
 import { META } from '../src/composables/meta'
+import { session } from '../src/composables/session'
 
 // Everything here is invented.
 const row = (n: number, coder: number): DefectRow => ({
@@ -17,13 +18,43 @@ const row = (n: number, coder: number): DefectRow => ({
   reconstructed: n === 1,
 })
 
+/** A coder session, long finished, that opened the pull requests 101 onwards. */
+const coderSession = (prs: number): UsageSummary => ({
+  schemaVersion: 4,
+  id: 'one',
+  project: 'demo',
+  isTest: false,
+  parts: {
+    main: {
+      agent: 'coder',
+      firstAt: null,
+      lastAt: '2020-01-05T10:00:00Z',
+      usage: [],
+      skills: [],
+      skippedLines: 0,
+      aiTitle: null,
+      customTitle: null,
+      costState: null,
+      foreignMessages: false,
+      prs: Array.from({ length: prs }, (_, i) => ({
+        number: 101 + i,
+        url: `https://example.com/acme/demo-repo/pull/${101 + i}`,
+        repository: 'acme/demo-repo',
+      })),
+    },
+  },
+})
+
 let unmount = () => {}
-async function show(rows: DefectRow[], { skippedRows = 0, fail = (): boolean => false, period = 'all' as Period } = {}) {
+async function show(
+  rows: DefectRow[],
+  { skippedRows = 0, fail = (): boolean => false, period = 'all' as Period, sessions = [] as UsageSummary[] } = {},
+) {
   Object.assign(filters, DEFAULT_FILTERS, { period })
   vi.stubGlobal('fetch', async () =>
     fail()
       ? new Response('', { status: 500 })
-      : Response.json(buildDefects({ rows, skippedRows }, { ...filters }, 0.5)),
+      : Response.json(buildDefects({ rows, skippedRows }, sessions, { ...filters }, 0.5)),
   )
   const wrapper = mount(DefectsSection, {
     attachTo: document.body,
@@ -38,6 +69,7 @@ afterEach(() => {
   unmount()
   vi.unstubAllGlobals()
   Object.assign(filters, DEFAULT_FILTERS)
+  session.clientId = ''
 })
 
 describe('defects section', () => {
@@ -47,9 +79,34 @@ describe('defects section', () => {
     expect(wrapper.find('.agent').exists()).toBe(false)
   })
 
+  it('shows the first three unlogged pull requests and folds the rest', async () => {
+    const notice = (await show([row(1, 1)], { sessions: [coderSession(5)] })).get('.unlogged')
+    expect(notice.text()).toContain('5 pull requests sin anotar.')
+    expect(notice.text()).toContain('No cuentan en los gráficos ni en las medias.')
+    expect(notice.findAll(':scope > ul a').map((a) => a.text())).toEqual(['demo-repo #105', 'demo-repo #104', 'demo-repo #103'])
+    expect(notice.get('summary').text()).toBe('Ver los otros 2')
+    expect(notice.findAll('details a').map((a) => a.attributes('href'))).toEqual([
+      'https://example.com/acme/demo-repo/pull/102',
+      'https://example.com/acme/demo-repo/pull/101',
+    ])
+  })
+
+  it('speaks of one unlogged pull request in the singular, without folding', async () => {
+    const notice = (await show([row(1, 1)], { sessions: [coderSession(1)] })).get('.unlogged')
+    expect(notice.text()).toContain('1 pull request sin anotar. No cuenta en')
+    expect(notice.find('details').exists()).toBe(false)
+  })
+
   it('says how many rows were skipped', async () => {
     const text = (await show([row(1, 1)], { skippedRows: 2 })).text()
     expect(text).toContain('2 filas del registro no se pueden leer')
+  })
+
+  it('does not give the cloud user a path of the Mac', async () => {
+    session.clientId = 'invented'
+    const text = (await show([row(1, 1)], { skippedRows: 1 })).text()
+    expect(text).toContain('Revisa la nota Defectos.md en tu Mac.')
+    expect(text).not.toContain('Aprendizajes/')
   })
 
   it('explains what is serious above the warning of skipped rows', async () => {

@@ -24,7 +24,7 @@ All data shown is invented.
 
 Four screens (Overview, Agents, Skills and Sessions), in light and dark, down to 375 px wide.
 
-The Agents screen also ends with the defects per pull request of the `coder` and `qa` agents, and whether they are improving. It only shows in the local panel and needs the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)).
+The Agents screen also ends with the defects per pull request of the `coder` and `qa` agents, and whether they are improving. It needs the table written by the Claude Code harness (see [Where the data lives](#where-the-data-lives)), and lists the pull requests worked on by `coder` that are missing from it. The cloud copy shows it too.
 
 ## What it shows technically
 
@@ -66,7 +66,7 @@ flowchart LR
 - **Allowlist for what is uploaded.** Anything not named in the code stays on your machine, so a new field in a summary does not leak by default.
 - **Local by default.** The local panel listens on `127.0.0.1`, rejects other host names (against DNS rebinding) and uses no network. Cloud mode needs `HARNESS_DASHBOARD_DATABASE_URL`; a generic `DATABASE_URL` in your terminal does not switch it on.
 - **No server-side sessions.** The signed cookie says who and until when. The trade-off: revoking every session means changing the secret.
-- **Sync that is safe to repeat.** Only what changed is sent, the server upserts and never deletes, and a failed delivery is retried next time.
+- **Sync that is safe to repeat.** Only what changed is sent, the server upserts and never deletes (except the defect log, which is replaced as a whole), and a failed delivery is retried next time.
 - **Not tied to one host.** The core is Express and Postgres; Vercel is one [adapter](apps/api/src/vercel.ts), and the Docker image runs elsewhere.
 - **Honest figures.** A model without a known price is shown as "no price", never as zero, and the equivalent cost is labelled as list price, not as what you paid.
 
@@ -109,7 +109,7 @@ Reading the figures requires signing in with Google, and only one address gets i
 
 ### What leaves your machine
 
-Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue and the quota readings. Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation: they may mention what you talked about.
+Figures per session, project, agent, model and skill names, dates, session titles, PR links, the skill catalogue, the quota readings and the defect log (date, project, PR link, numbers of defects, whether the row was reconstructed and how many rows cannot be read). Never reports, messages, code, paths, or message or log identifiers; the identifier of each session is sent, to avoid duplicating it. Titles come from the conversation: they may mention what you talked about.
 
 ### Server
 
@@ -146,7 +146,7 @@ HARNESS_DASHBOARD_SYNC_URL=https://your-panel.example.com npm run sync
 
 `npm run sync` and `service:install` also read a `.env` file at the root, if there is one; the other commands do not. Git and Docker ignore `.env` and `.env.*`: put no secrets in any other file of the repository. If you keep the token in `.env`, give it `chmod 600`.
 
-What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
+What was sent is remembered in `sync-state.json`, in the data folder: with no changes nothing is sent, and what does not arrive is sent next time. The server never deletes, except that the defect log is replaced as a whole on each change; to rebuild the copy, `npm run sync -- --all`. Update the server first and your machine afterwards: the server rejects fields it does not know.
 
 To send automatically, `npm run service:install`.
 

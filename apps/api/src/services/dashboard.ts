@@ -56,7 +56,7 @@ export function createDashboard(options: DashboardOptions) {
     quota: async () => synced(buildQuota(await store.quota())),
     overview: async (filters: Filters) => synced(buildOverview(await store.list(), filters)),
     agents: async (filters: Filters) => synced(buildAgents(await store.list(), filters)),
-    defects: async (filters: Filters) => synced(buildDefects(await store.defects(), filters, threshold)),
+    defects: async (filters: Filters) => synced(buildDefects(await store.defects(), await store.list(), filters, threshold)),
     skills: async (filters: Filters) =>
       synced(buildSkills(await store.list(), await store.catalog(), mandatorySkills, filters)),
     sessions: async (filters: Filters) => synced(buildSessions(await store.list(), filters)),

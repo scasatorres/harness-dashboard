@@ -1,4 +1,4 @@
-import { seriousDefects, type DefectCounts, type DefectPoint, type DefectRow, type DefectStatus } from '@harness-dashboard/shared'
+import { seriousDefects, type DefectCounts, type DefectPoint, type DefectRow, type DefectStatus, type PullRequest } from '@harness-dashboard/shared'
 import type { IconName } from '../components/AppIcon.vue'
 import { formatWeekdayDate, plural } from './format'
 
@@ -21,6 +21,9 @@ export function prLabel({ project, pr }: { project: string; pr: string }): strin
   const number = /\/(\d+)\/?(?:[?#].*)?$/.exec(pr)?.[1]
   return number ? `${project} #${number}` : project
 }
+
+/** «repositorio #12», without the owner. */
+export const unloggedLabel = ({ repository, number }: PullRequest) => `${repository.split('/').at(-1)} #${number}`
 
 export const breakdown = (c: DefectCounts) =>
   `${plural(c.blocking, 'bloqueante', 'bloqueantes')}, ${plural(c.important, 'importante', 'importantes')}, ${plural(c.minor, 'menor', 'menores')}`

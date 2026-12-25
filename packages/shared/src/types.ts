@@ -136,6 +136,8 @@ export interface IngestPayload {
   sessions?: UsageSummary[]
   quota?: QuotaReading[]
   catalog?: Catalog
+  /** The whole log: it replaces the one the server holds. */
+  defects?: DefectLog
 }
 
 // API contract
@@ -399,6 +401,8 @@ export interface DefectsResponse extends Synced {
   agents: Record<DefectAgent, AgentDefects>
   /** Rows of the project and period, oldest first. */
   rows: DefectRow[]
+  /** Pull requests of the project that the log lacks, newest first; the period does not apply. */
+  unlogged: PullRequest[]
 }
 
 export interface MetaResponse extends Synced {

@@ -58,6 +58,11 @@ describe('defect note', () => {
     expect(await readFile(join(config.dataDir, 'defects.json'), 'utf8')).not.toContain(DECOY)
   })
 
+  it('does not read an address without both slashes, which the cloud would refuse', async () => {
+    await home.put(NOTE, `${HEAD}| 2026-12-01 | demo | https:/github.com/ejemplo/demo/pull/1 | 0/1/0 | — | anotada |\n`)
+    expect(await collected()).toEqual({ rows: [], skippedRows: 1 })
+  })
+
   it('has no rows without a note, with an empty one, or once it is removed', async () => {
     const none = { rows: [], skippedRows: 0 }
     expect(await collected()).toEqual(none)

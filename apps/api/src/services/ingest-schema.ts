@@ -28,6 +28,17 @@ const part = object(
 
 const window = object({ usedPercentage: amount, resetsAt: amount })
 
+const counts = nullable(object({ blocking: amount, important: amount, minor: amount }))
+
+const defectRow = object({
+  date: date(10, /^\d{4}-\d{2}-\d{2}$/),
+  project: name,
+  pr: text(MAX.url, /^https:\/\//i),
+  coder: counts,
+  qa: counts,
+  reconstructed: flag,
+})
+
 const payload = object(
   {},
   {
@@ -51,6 +62,7 @@ const payload = object(
       // Keyed by skill name: `constructor` and `prototype` are valid ones.
       preloadedBy: record(name, list(name, MAX.names), MAX.names, ['__proto__']),
     }),
+    defects: object({ rows: list(defectRow, MAX.defectRows), skippedRows: amount }),
   },
 )
 

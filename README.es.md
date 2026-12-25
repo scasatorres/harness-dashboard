@@ -24,7 +24,7 @@ Todos los datos que se ven son inventados.
 
 Cuatro pantallas (Resumen, Agentes, Skills y Sesiones), en claro y oscuro, también a 375 px.
 
-Agentes acaba además con los defectos por pull request de los agentes `coder` y `qa` y si van mejorando. Solo sale en el panel local y necesita la tabla que escribe el harness de Claude Code (ver [Dónde están los datos](#dónde-están-los-datos)).
+Agentes acaba además con los defectos por pull request de los agentes `coder` y `qa` y si van mejorando. Necesita la tabla que escribe el harness de Claude Code (ver [Dónde están los datos](#dónde-están-los-datos)) y lista los pull requests en los que trabajó `coder` que faltan en ella. La copia en la nube también lo muestra.
 
 ## Qué muestra técnicamente
 
@@ -66,7 +66,7 @@ flowchart LR
 - **Lista de campos permitidos para lo que se envía.** Lo que no se nombra en el código se queda en tu equipo, así que un campo nuevo en un resumen no se filtra por defecto.
 - **Local por defecto.** El panel local escucha en `127.0.0.1`, rechaza otros nombres de host (contra DNS rebinding) y no usa la red. El modo nube exige `HARNESS_DASHBOARD_DATABASE_URL`; una `DATABASE_URL` genérica de tu terminal no lo activa.
 - **Sin sesiones en el servidor.** La cookie firmada dice quién y hasta cuándo. A cambio, anular todas las sesiones exige cambiar el secreto.
-- **Envío que se puede repetir.** Solo se manda lo que ha cambiado, el servidor inserta o actualiza y nunca borra, y lo que falla se reintenta la siguiente vez.
+- **Envío que se puede repetir.** Solo se manda lo que ha cambiado, el servidor inserta o actualiza y nunca borra (salvo el registro de defectos, que se sustituye entero), y lo que falla se reintenta la siguiente vez.
 - **Sin atarse a un proveedor.** El núcleo es Express y Postgres; Vercel es un [adaptador](apps/api/src/vercel.ts), y la imagen de Docker sirve en otros sitios.
 - **Cifras honestas.** Un modelo sin precio conocido sale como «sin precio», nunca como cero, y el coste equivalente se presenta como precio de lista, no como lo pagado.
 
@@ -109,7 +109,7 @@ Para leer las cifras hay que entrar con Google, y solo entra un correo. Para des
 
 ### Qué sale de tu equipo
 
-Cifras por sesión, nombres de proyecto, agente, modelo y skill, fechas, títulos de sesión, enlaces de PR, el catálogo de skills y las lecturas de cuota. Nunca informes, mensajes, código, rutas ni identificadores de mensajes o de registros; sí el identificador de cada sesión, que sirve para no duplicarla. Los títulos salen de la conversación: pueden mencionar lo que hablaste.
+Cifras por sesión, nombres de proyecto, agente, modelo y skill, fechas, títulos de sesión, enlaces de PR, el catálogo de skills, las lecturas de cuota y el registro de defectos (fecha, proyecto, enlace del pull request, número de defectos, si la fila es reconstruida y cuántas filas no se pueden leer). Nunca informes, mensajes, código, rutas ni identificadores de mensajes o de registros; sí el identificador de cada sesión, que sirve para no duplicarla. Los títulos salen de la conversación: pueden mencionar lo que hablaste.
 
 ### Servidor
 
@@ -146,7 +146,7 @@ HARNESS_DASHBOARD_SYNC_URL=https://tu-panel.example.com npm run sync
 
 `npm run sync` y `service:install` leen además un archivo `.env` de la raíz, si existe; los demás comandos no. Git y Docker ignoran `.env` y `.env.*`: no pongas secretos en ningún otro archivo del repositorio. Si guardas el token en `.env`, ponle `chmod 600`.
 
-Lo enviado se recuerda en `sync-state.json`, en la carpeta de datos: sin cambios no se envía nada, y lo que no llega se envía la siguiente vez. El servidor nunca borra; para reconstruir la copia, `npm run sync -- --all`. Actualiza primero el servidor y después tu equipo: el servidor rechaza campos que no conoce.
+Lo enviado se recuerda en `sync-state.json`, en la carpeta de datos: sin cambios no se envía nada, y lo que no llega se envía la siguiente vez. El servidor nunca borra, salvo que el registro de defectos se sustituye entero en cada cambio; para reconstruir la copia, `npm run sync -- --all`. Actualiza primero el servidor y después tu equipo: el servidor rechaza campos que no conoce.
 
 Para enviar solo, `npm run service:install`.
 

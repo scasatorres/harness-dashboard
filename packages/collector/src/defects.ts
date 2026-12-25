@@ -30,7 +30,8 @@ function isDate(day: string): boolean {
 /** A bare https address, also written as <address> or as a Markdown link. */
 function prOf(cell: string): string | null {
   const address = /^\[[^\]]*\]\(([^)\s]+)\)$/.exec(cell)?.[1] ?? /^<(.*)>$/.exec(cell)?.[1] ?? cell
-  if (/\s/.test(address) || !URL.canParse(address)) return null
+  // URL would also take "https:/host", which the cloud copy refuses.
+  if (/\s/.test(address) || !/^https:\/\//i.test(address) || !URL.canParse(address)) return null
   const url = new URL(address)
   return url.protocol === 'https:' && !url.username && !url.password ? address : null
 }
