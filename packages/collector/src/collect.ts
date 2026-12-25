@@ -1,12 +1,13 @@
 import { access, constants, readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAIN_AGENT, SCHEMA_VERSION, type SessionPart, type SessionSummary } from '@harness-dashboard/shared'
+import { MAIN_AGENT, SCHEMA_VERSION, keepUnread, type SessionPart, type SessionSummary } from '@harness-dashboard/shared'
 import { readInstalledCatalog } from './catalog'
 import type { Config } from './config'
 import { readDefectNote } from './defects'
+import { readLearningNotes } from './learnings'
 import { parseLog } from './parse'
 import { resolveProject } from './project'
-import { ensurePrivateDir, readSummaries, sessionFile, writeAtomic } from './storage'
+import { ensurePrivateDir, readStoredLearnings, readSummaries, sessionFile, writeAtomic } from './storage'
 
 export interface CollectResult {
   sessions: number
@@ -102,6 +103,8 @@ export async function collect(config: Config): Promise<CollectResult> {
   const defects = await readDefectNote(config.defectsFile)
   // A note that cannot be read right now does not erase the last one read.
   if (defects) await writeIfChanged(join(config.dataDir, 'defects.json'), JSON.stringify(defects))
+  const learnings = keepUnread(await readStoredLearnings(config.dataDir), await readLearningNotes(config.learningsFiles))
+  await writeIfChanged(join(config.dataDir, 'learnings.json'), JSON.stringify(learnings))
   const skillNames = new Set(catalog.skills)
 
   const summaries = new Map((await readSummaries(config.dataDir)).map((s) => [s.id, s]))

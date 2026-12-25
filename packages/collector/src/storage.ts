@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { chmod, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Catalog, DefectLog, QuotaReading, SessionSummary } from '@harness-dashboard/shared'
+import { noLearnings, type Catalog, type DefectLog, type Learnings, type QuotaReading, type SessionSummary } from '@harness-dashboard/shared'
+import { storedLearnings } from './learnings'
 
 export async function ensurePrivateDir(dir: string): Promise<void> {
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -54,6 +55,14 @@ export const readStoredDefects = (dataDir: string) => readJson<DefectLog>(join(d
 
 export async function readDefects(dataDir: string): Promise<DefectLog> {
   return (await readStoredDefects(dataDir)) ?? { rows: [], skippedRows: 0 }
+}
+
+/** Null when no note has been collected or the file cannot be read. */
+export const readStoredLearnings = async (dataDir: string) =>
+  storedLearnings(await readJson(join(dataDir, 'learnings.json')))
+
+export async function readLearnings(dataDir: string): Promise<Learnings> {
+  return (await readStoredLearnings(dataDir)) ?? noLearnings()
 }
 
 export async function readQuota(dataDir: string): Promise<QuotaReading[]> {

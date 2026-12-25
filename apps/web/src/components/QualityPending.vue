@@ -1,69 +1,167 @@
 <script setup lang="ts">
-import type { DefectsResponse } from '@harness-dashboard/shared'
-import { ref } from 'vue'
-import { useKeepFocus } from '../composables/focus'
+import { isFailing, type DefectsResponse, type LearningsResponse } from '@harness-dashboard/shared'
+import { computed, ref } from 'vue'
+import { openAt, useKeepFocus } from '../composables/focus'
 import type { ResourceHandle } from '../composables/useResource'
 import { unloggedLabel } from '../lib/defects'
+import { formatDate } from '../lib/format'
+import { notesOf, times } from '../lib/learnings'
 import AppIcon from './AppIcon.vue'
 
-const props = defineProps<{ defects: ResourceHandle<DefectsResponse> }>()
+const props = defineProps<{ defects: ResourceHandle<DefectsResponse>; learnings: ResourceHandle<LearningsResponse> }>()
 const data = props.defects.data
 const error = props.defects.error
-/** Unlogged pull requests in sight; the rest are folded. */
+const notes = props.learnings.data
+const notesError = props.learnings.error
+/** Items of a group in sight; the rest are folded. */
 const SHOWN = 3
 
 const section = ref<HTMLElement>()
-useKeepFocus(section, [data, error])
+useKeepFocus(section, [data, error, notes, notesError])
+
+const loading = computed(() => (!data.value && !error.value) || (!notes.value && !notesError.value))
+/** What could not be read at all. */
+const missing = computed(() =>
+  [
+    !notes.value && notesError.value ? 'las lecciones y las rutas' : null,
+    !data.value && error.value ? 'los pull requests sin anotar' : null,
+  ].filter(Boolean),
+)
+const incomplete = computed(() => !!notes.value && notesOf(notes.value).some((n) => n.unreadable || n.skippedRows))
+
+const failing = computed(() =>
+  (['coder', 'qa'] as const).flatMap((agent) =>
+    (notes.value?.agents[agent].lessons ?? []).filter(isFailing).map((lesson) => ({ agent, lesson })),
+  ),
+)
+const confirmed = computed(() => (notes.value?.routes.rows ?? []).filter((r) => r.state === 'confirmado'))
+const unlogged = computed(() => data.value?.unlogged ?? [])
+const items = computed(() => failing.value.length + confirmed.value.length + unlogged.value.length)
+/** Without a log there is nothing to compare the pull requests with. */
+const noLog = computed(() => !!data.value && !data.value.logged)
+
+const others = (n: number) => `Ver ${n - SHOWN === 1 ? 'la otra' : `las otras ${n - SHOWN}`}`
+
+function retry() {
+  if (error.value) void props.defects.reload()
+  if (notesError.value) void props.learnings.reload()
+}
 </script>
 
 <template>
   <section ref="section" class="pending" aria-labelledby="pending-title" tabindex="-1">
     <div class="sh"><h2 id="pending-title">Pendiente de ti</h2></div>
-    <div v-if="!data && error" class="notice" role="alert">
-      <p><strong>Puede faltar algo en esta lista:</strong> no se han podido leer los pull requests sin anotar.</p>
-      <button type="button" class="link" @click="defects.reload()">Reintentar</button>
-    </div>
-    <div v-else-if="!data" class="loading" role="status">
+    <div v-if="loading" class="loading" role="status">
       <p class="muted">Cargando lo pendiente…</p>
       <div class="skel short"></div>
       <div class="skel"></div>
     </div>
-    <!-- Without a log there is nothing to compare the pull requests with. -->
-    <div v-else-if="!data.logged" class="empty small">
-      <p>
-        {{ data.skippedRows ? 'El registro de defectos no se puede leer:' : 'Sin registro de defectos' }} no se sabe qué
-        pull requests faltan por anotar.
-      </p>
-    </div>
-    <div v-else-if="data.unlogged.length === 0" class="empty small">
-      <p><strong>Nada pendiente.</strong></p>
-      <p class="muted">No hay pull requests sin anotar.</p>
-    </div>
     <template v-else>
-      <details class="pend" open>
+      <div v-if="missing.length" class="notice" role="alert">
+        <p><strong>Puede faltar algo en esta lista:</strong> no se han podido leer {{ missing.join(' ni ') }}.</p>
+        <button type="button" class="link" @click="retry">Reintentar</button>
+      </div>
+      <p v-if="incomplete" class="notice">
+        <strong>Puede faltar algo en esta lista:</strong> hay notas o filas de aprendizajes que no se pueden leer.
+        <a href="#learn-title" @click.prevent="openAt('learn-title')">Ver aprendizajes</a>
+      </p>
+
+      <details v-if="failing.length" class="pend" open>
         <summary>
-          <span>{{ data.unlogged.length === 1 ? 'Pull request sin anotar' : 'Pull requests sin anotar' }}</span>
-          <span class="num">{{ data.unlogged.length }}</span>
+          <span>Lecciones que no funcionan</span>
+          <span class="num">{{ failing.length }}</span>
+          <AppIcon name="chevron" />
+        </summary>
+        <ul class="plist">
+          <li v-for="item in failing.slice(0, SHOWN)" :key="item.lesson.id">
+            <a :href="`#lesson-${item.lesson.id}`" @click.prevent="openAt(`lesson-${item.lesson.id}`)">
+              <span class="clamp">{{ item.lesson.text }}</span>
+              <span class="why">
+                {{ item.agent }}. <strong>No funciona: cámbiala o refuérzala.</strong> Se repitió el
+                {{ formatDate(item.lesson.repeated!) }}.
+              </span>
+            </a>
+          </li>
+        </ul>
+        <details v-if="failing.length > SHOWN" class="rest">
+          <summary>{{ others(failing.length) }}</summary>
+          <ul class="plist">
+            <li v-for="item in failing.slice(SHOWN)" :key="item.lesson.id">
+              <a :href="`#lesson-${item.lesson.id}`" @click.prevent="openAt(`lesson-${item.lesson.id}`)">
+                <span class="clamp">{{ item.lesson.text }}</span>
+                <span class="why">
+                  {{ item.agent }}. <strong>No funciona: cámbiala o refuérzala.</strong> Se repitió el
+                  {{ formatDate(item.lesson.repeated!) }}.
+                </span>
+              </a>
+            </li>
+          </ul>
+        </details>
+      </details>
+
+      <details v-if="unlogged.length" class="pend" open>
+        <summary>
+          <span>{{ unlogged.length === 1 ? 'Pull request sin anotar' : 'Pull requests sin anotar' }}</span>
+          <span class="num">{{ unlogged.length }}</span>
           <AppIcon name="chevron" />
         </summary>
         <div class="unlogged">
-          <p>No {{ data.unlogged.length === 1 ? 'cuenta' : 'cuentan' }} en los gráficos ni en las medias.</p>
+          <p>No {{ unlogged.length === 1 ? 'cuenta' : 'cuentan' }} en los gráficos ni en las medias.</p>
           <ul>
-            <li v-for="pr in data.unlogged.slice(0, SHOWN)" :key="pr.url">
+            <li v-for="pr in unlogged.slice(0, SHOWN)" :key="pr.url">
               <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
             </li>
           </ul>
-          <details v-if="data.unlogged.length > SHOWN">
-            <summary>Ver los otros {{ data.unlogged.length - SHOWN }}</summary>
+          <details v-if="unlogged.length > SHOWN">
+            <summary>Ver los otros {{ unlogged.length - SHOWN }}</summary>
             <ul>
-              <li v-for="pr in data.unlogged.slice(SHOWN)" :key="pr.url">
+              <li v-for="pr in unlogged.slice(SHOWN)" :key="pr.url">
                 <a :href="pr.url" target="_blank" rel="noopener noreferrer">{{ unloggedLabel(pr) }}</a>
               </li>
             </ul>
           </details>
         </div>
       </details>
-      <p class="note">El panel solo informa: estas decisiones se toman con Claude.</p>
+      <div v-if="noLog" class="empty small">
+        <p>
+          {{ data!.skippedRows ? 'El registro de defectos no se puede leer:' : 'Sin registro de defectos' }} no se sabe qué
+          pull requests faltan por anotar.
+        </p>
+      </div>
+
+      <details v-if="confirmed.length" class="pend">
+        <summary>
+          <span>Rutas confirmadas por decidir</span>
+          <span class="num">{{ confirmed.length }}</span>
+          <AppIcon name="chevron" />
+        </summary>
+        <p class="note">¿Las conviertes en norma?</p>
+        <ul class="plist">
+          <li v-for="route in confirmed.slice(0, SHOWN)" :key="route.id">
+            <a href="#routes-confirmado" @click.prevent="openAt('routes-confirmado')">
+              <span>{{ route.situation }}</span>
+              <span class="why">{{ route.route }}. {{ times(route.times) }}.</span>
+            </a>
+          </li>
+        </ul>
+        <details v-if="confirmed.length > SHOWN" class="rest">
+          <summary>{{ others(confirmed.length) }}</summary>
+          <ul class="plist">
+            <li v-for="route in confirmed.slice(SHOWN)" :key="route.id">
+              <a href="#routes-confirmado" @click.prevent="openAt('routes-confirmado')">
+                <span>{{ route.situation }}</span>
+                <span class="why">{{ route.route }}. {{ times(route.times) }}.</span>
+              </a>
+            </li>
+          </ul>
+        </details>
+      </details>
+
+      <div v-if="!items && !missing.length && !incomplete && !noLog" class="empty small">
+        <p><strong>Nada pendiente.</strong></p>
+        <p class="muted">No hay lecciones que fallen, rutas por decidir ni pull requests sin anotar.</p>
+      </div>
+      <p v-if="items" class="note">El panel solo informa: estas decisiones se toman con Claude.</p>
     </template>
   </section>
 </template>

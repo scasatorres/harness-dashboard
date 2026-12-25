@@ -20,6 +20,9 @@ export function dashboardController(dashboard: Dashboard) {
     defects: async (req, res) => {
       res.json(await dashboard.defects(filtersOf(req)))
     },
+    learnings: async (req, res) => {
+      res.json(await dashboard.learnings(filtersOf(req)))
+    },
     skills: async (req, res) => {
       res.json(await dashboard.skills(filtersOf(req)))
     },

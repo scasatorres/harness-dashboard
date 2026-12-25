@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { buildAgents, buildDefects, type DefectRow, type Period, type UsageSummary } from '@harness-dashboard/shared'
+import { buildAgents, buildDefects, buildLearnings, noLearnings, type DefectRow, type Period, type UsageSummary } from '@harness-dashboard/shared'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
@@ -60,6 +60,7 @@ async function show({
   sessions = [] as UsageSummary[],
   period = 'all' as Period,
   skippedRows = 0,
+  notes = noLearnings(),
   fail = (_url: string): boolean => false,
 } = {}) {
   Object.assign(filters, DEFAULT_FILTERS, { period })
@@ -68,7 +69,9 @@ async function show({
     return Response.json(
       url.startsWith('/api/agents')
         ? buildAgents(sessions, { ...filters })
-        : buildDefects({ rows, skippedRows }, [], { ...filters }, 0.5),
+        : url.startsWith('/api/learnings')
+          ? buildLearnings(notes, { ...filters })
+          : buildDefects({ rows, skippedRows }, [], { ...filters }, 0.5),
     )
   })
   const wrapper = mount(QualityView, {

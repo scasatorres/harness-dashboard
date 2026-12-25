@@ -3,10 +3,10 @@ import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { INGEST_LIMITS as MAX, MIN_TOKEN_LENGTH, hasActivity, type IngestPayload } from '@harness-dashboard/shared'
-import { toCloudCatalog, toCloudDefects, toCloudReading, toCloudSummary } from './cloud-summary'
+import { toCloudCatalog, toCloudDefects, toCloudLearnings, toCloudReading, toCloudSummary } from './cloud-summary'
 import type { Config } from './config'
 import { withLock } from './lock'
-import { readCatalog, readQuota, readStoredDefects, readSummaries, writeAtomic } from './storage'
+import { readCatalog, readQuota, readStoredDefects, readStoredLearnings, readSummaries, writeAtomic } from './storage'
 
 export interface SyncTarget {
   /** Address of POST /api/ingest. */
@@ -65,6 +65,7 @@ interface SyncState {
   quota: string[]
   catalog: string | null
   defects: string | null
+  learnings: string | null
 }
 
 const hashOf = (json: string) => createHash('sha256').update(json).digest('hex').slice(0, 32)
@@ -74,17 +75,17 @@ async function readState(file: string, endpoint: string): Promise<SyncState> {
     const state = JSON.parse(await readFile(file, 'utf8')) as SyncState
     // Another server has none of it.
     if (state.endpoint === endpoint && state.sessions && Array.isArray(state.quota)) {
-      // A state from before the defect log was sent has none.
-      return { ...state, defects: state.defects ?? null }
+      // A state from before the defect log or the learnings were sent has none.
+      return { ...state, defects: state.defects ?? null, learnings: state.learnings ?? null }
     }
   } catch {
     // Missing or damaged: everything is sent again, which is harmless.
   }
-  return { endpoint, sessions: {}, quota: [], catalog: null, defects: null }
+  return { endpoint, sessions: {}, quota: [], catalog: null, defects: null, learnings: null }
 }
 
 interface Item {
-  kind: 'session' | 'quota' | 'catalog' | 'defects'
+  kind: 'session' | 'quota' | 'catalog' | 'defects' | 'learnings'
   key: string
   hash: string
   json: string
@@ -98,6 +99,7 @@ const unsent = (state: SyncState): SyncState => ({
   catalog: state.catalog === null ? null : '',
   // Even an empty log is sent again: a lost state does not say whether the server holds one.
   defects: '',
+  learnings: '',
 })
 
 async function pending(config: Config, state: SyncState): Promise<Item[]> {
@@ -117,6 +119,16 @@ async function pending(config: Config, state: SyncState): Promise<Item[]> {
     // An emptied log still has to replace the one the server holds.
     if (defects.rows.length > 0 || defects.skippedRows > 0 || state.defects !== null) {
       add('defects', 'defects', defects, (h) => h === state.defects)
+    }
+  }
+
+  const stored = await readStoredLearnings(config.dataDir)
+  if (stored) {
+    const learnings = toCloudLearnings(stored)
+    const something = Object.values(learnings).some((n) => n.rows?.length !== 0 || n.skippedRows > 0)
+    // Emptied notes still have to replace those the server holds.
+    if (something || state.learnings !== null) {
+      add('learnings', 'learnings', learnings, (h) => h === state.learnings)
     }
   }
 
@@ -148,15 +160,15 @@ function batches(items: Item[]): Item[][] {
   const all: Item[][] = []
   let batch: Item[] = []
   let bytes = 0
-  let count = { session: 0, quota: 0, catalog: 0, defects: 0 }
-  const limit = { session: MAX.sessions, quota: MAX.quota, catalog: 1, defects: 1 }
+  let count = { session: 0, quota: 0, catalog: 0, defects: 0, learnings: 0 }
+  const limit = { session: MAX.sessions, quota: MAX.quota, catalog: 1, defects: 1, learnings: 1 }
   for (const item of items) {
     const size = Buffer.byteLength(item.json) + 1
     if (batch.length > 0 && (bytes + size > BODY_BYTES || count[item.kind] >= limit[item.kind])) {
       all.push(batch)
       batch = []
       bytes = 0
-      count = { session: 0, quota: 0, catalog: 0, defects: 0 }
+      count = { session: 0, quota: 0, catalog: 0, defects: 0, learnings: 0 }
     }
     batch.push(item)
     bytes += size
@@ -172,11 +184,13 @@ function body(batch: Item[]): string {
   const quota = of('quota')
   const [catalog] = of('catalog')
   const [defects] = of('defects')
+  const [learnings] = of('learnings')
   const fields = [
     sessions.length ? `"sessions":[${sessions.join(',')}]` : '',
     quota.length ? `"quota":[${quota.join(',')}]` : '',
     catalog ? `"catalog":${catalog}` : '',
     defects ? `"defects":${defects}` : '',
+    learnings ? `"learnings":${learnings}` : '',
   ]
   return `{${fields.filter(Boolean).join(',')}}`
 }
@@ -234,6 +248,7 @@ export interface SyncResult {
   quota: number
   catalog: boolean
   defects: boolean
+  learnings: boolean
   /** Items the server does not accept; they are tried again next time. */
   rejected: number
 }
@@ -251,7 +266,7 @@ export async function sync(config: Config, target: SyncTarget, options: SyncOpti
       // Before sending: if it fails, the next run still has everything to send.
       await writeAtomic(file, JSON.stringify(state))
     }
-    const result: SyncResult = { sessions: 0, quota: 0, catalog: false, defects: false, rejected: 0 }
+    const result: SyncResult = { sessions: 0, quota: 0, catalog: false, defects: false, learnings: false, rejected: 0 }
 
     const remember = async (batch: Item[]) => {
       for (const item of batch) {
@@ -264,9 +279,12 @@ export async function sync(config: Config, target: SyncTarget, options: SyncOpti
         } else if (item.kind === 'catalog') {
           state.catalog = item.hash
           result.catalog = true
-        } else {
+        } else if (item.kind === 'defects') {
           state.defects = item.hash
           result.defects = true
+        } else {
+          state.learnings = item.hash
+          result.learnings = true
         }
       }
       // After each batch, so an interrupted run does not start over.

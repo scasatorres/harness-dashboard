@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { buildDefects, type DefectRow, type Period, type UsageSummary } from '@harness-dashboard/shared'
+import { buildDefects, buildLearnings, noLearnings, type DefectRow, type Period, type UsageSummary } from '@harness-dashboard/shared'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
@@ -54,6 +54,8 @@ async function show(
   vi.stubGlobal('fetch', async (url: string) =>
     url.startsWith('/api/agents')
       ? Response.json({ filters: { ...filters }, agents: [], unpricedModels: [], skipped: { lines: 0, sessions: 0 } })
+      : url.startsWith('/api/learnings')
+      ? Response.json(buildLearnings(noLearnings(), { ...filters }))
       : fail()
       ? new Response('', { status: 500 })
       : Response.json(buildDefects({ rows, skippedRows }, sessions, { ...filters }, 0.5)),

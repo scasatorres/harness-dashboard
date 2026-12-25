@@ -18,13 +18,13 @@ try {
     if (!(error instanceof LockedError)) throw error
   })
   const result = await sync(config, target, { all: process.argv.includes('--all') })
-  const sent = result.sessions + result.quota + Number(result.catalog) + Number(result.defects)
+  const sent = result.sessions + result.quota + Number(result.catalog) + Number(result.defects) + Number(result.learnings)
   // The service runs on its own: silence keeps its log short.
   if (!(process.argv.includes('--quiet') && sent === 0)) {
     console.log(
       sent === 0 && result.rejected === 0
         ? 'Nada nuevo que enviar.'
-        : `Enviado: ${result.sessions} sesiones, ${result.quota} lecturas de cuota${result.catalog ? ', el catálogo' : ''}${result.defects ? ', el registro de defectos' : ''}.`,
+        : `Enviado: ${result.sessions} sesiones, ${result.quota} lecturas de cuota${result.catalog ? ', el catálogo' : ''}${result.defects ? ', el registro de defectos' : ''}${result.learnings ? ', las lecciones y rutas' : ''}.`,
     )
   }
   if (result.rejected) {

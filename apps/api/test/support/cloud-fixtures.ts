@@ -40,6 +40,7 @@ export async function emptyTables(db: Database) {
   await db.query('DELETE FROM quota_readings')
   await db.query('DELETE FROM catalog')
   await db.query('DELETE FROM defects')
+  await db.query('DELETE FROM learnings')
 }
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('sv')

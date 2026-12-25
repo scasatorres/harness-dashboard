@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { UsageSummary } from '@harness-dashboard/shared'
+import { noLearnings, type UsageSummary } from '@harness-dashboard/shared'
 import type { SummaryStore } from '../../src/data/store'
 import { createDashboard } from '../../src/services/dashboard'
 
@@ -47,6 +47,7 @@ const store: SummaryStore = {
   catalog: async () => ({ skills: ['alpha'], preloadedBy: {} }),
   quota: async () => [],
   defects: async () => ({ rows: [], skippedRows: 0 }),
+  learnings: async () => noLearnings(),
 }
 
 const all = { period: 'all', project: null, includeTests: false } as const
