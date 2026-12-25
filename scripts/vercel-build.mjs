@@ -44,6 +44,9 @@ await json(join(out, 'config.json'), {
   version: 3,
   routes: [
     { src: '/(.*)', headers: securityHeaders(await readFile(join(web, 'index.html'), 'utf8')), continue: true },
+    // The function is reached through /api only, the path the firewall limits: its own
+    // address would call it without that limit.
+    { src: '^/server/?$', status: 404 },
     { src: '^/api(/.*)?$', dest: '/server' },
     // Said out loud: on Vercel a bare "/" reached the function instead of the static page.
     { src: '^/$', dest: '/index.html' },

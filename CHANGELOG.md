@@ -7,6 +7,7 @@ Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera
 ### Novedades
 
 - El cortafuegos de Vercel limita cada IP a 100 peticiones por minuto a `/api` y responde 429 a las que sobran. La web estática no cuenta, y un 429 no cierra la sesión ni pierde datos del envío.
+- La función ya no responde en `/server`, una dirección que se saltaba el límite.
 
 ### Qué tienes que hacer
 
