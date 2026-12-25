@@ -37,6 +37,9 @@ const project = (teamId: string | null) => ({
   instances: [{ attributes: { id: 'prj_1', team_id: 'team_1' }, identity: { project_id: 'prj_1', team_id: teamId } }],
 })
 const variable = { type: 'vercel_project_environment_variable', instances: [] }
+const database = { type: 'neon_project', instances: [{ attributes: { id: 'neon-project-1' } }] }
+// Invented.
+const OWNER_URL = 'postgresql://harness:npg_invented@ep-invented-pooler.example.com/harness?sslmode=require'
 const writeState = (...resources: object[]) => writeFileSync(state, JSON.stringify({ resources }))
 
 // Each test starts bash and fake programs: slow while the whole suite runs.
@@ -121,19 +124,23 @@ describe.skipIf(!hasJq)('deploy wizard', { timeout: 30_000 }, () => {
     // Never the real keychain: an empty one that records what it is given.
     fake('security', `case "$1" in find-*) exit 44;; -i) cat >> "${log}";; esac`)
     const keys = 'echo "keys:${NEON_API_KEY-}:${VERCEL_API_TOKEN-}" >> "' + log + '"'
-    fake('npm', keys)
+    fake('npm', `${keys}
+[[ "$*" != "run db:release" ]] || echo "release:\${MIGRATION_DATABASE_URL-}" >> "${log}"`)
+    fake('gh', `[[ "$1" != secret ]] || echo "gh-stdin:$(cat)" >> "${log}"`)
     fake('npx', `${keys}\necho "scope:\${VERCEL_ORG_ID-}:\${VERCEL_PROJECT_ID-}" >> "${log}"`)
     fake('terraform', 'case "$*" in *public_url) printf "https://${TF_VAR_domain:-mi-panel.vercel.app}";; *ingest_token) printf secreto;; esac')
-    writeState(project('team_1'))
+    writeState(project('team_1'), database)
     answers = {
       domain: '{"projectId":"prj_1","verified":true,"redirect":null}',
       config: '{"misconfigured":false}',
+      connection: JSON.stringify({ uri: OWNER_URL }),
     }
   })
 
-  function run(sync: string, extra: Record<string, string> = {}, savedKeys = false) {
-    fake('curl', `cat >/dev/null
+  function run(sync: string, extra: Record<string, string> = {}, savedKeys = false, saveSecret = 's') {
+    fake('curl', `stdin=$(cat)
 case "$*" in
+  *console.neon.tech*) echo "neon-auth:$stdin" >> "${log}"; echo '${answers.connection}';;
   */config*) echo '${answers.config}';;
   */domains/*) echo '${answers.domain}';;
   *) echo '{"accountId":"team_1"}';;
@@ -142,6 +149,8 @@ esac`)
       '', 'mi-panel', 'id.apps.googleusercontent.com', 'yo@example.com',
       ...(savedKeys ? ['org-1'] : ['clave-neon', 'org-1', 'token-vercel']),
       '', // after Terraform
+      saveSecret, // store the GitHub secret
+      '', // after the database
       's', // publish
       '', // signed in
       'n', // quota capture
@@ -164,6 +173,65 @@ esac`)
     expect(calls()).toContain('npm run sync')
     expect(calls()).toContain('npm run service:install')
     expect(readFileSync(repoEnv(), 'utf8')).toBe("HARNESS_DASHBOARD_SYNC_URL='https://mi-panel.vercel.app'\n")
+  })
+
+  const published = () => calls().includes('npx --yes vercel@69.8.0 deploy --prod')
+  const position = (line: string) => calls().findIndex((call) => call.startsWith(line))
+
+  it('prepares the database and stores the secret before publishing, with nothing secret in arguments', () => {
+    const result = run('n')
+    expect(result.status).toBe(0)
+    const order = [
+      'terraform -chdir=infra apply',
+      'curl -K - -fsS --max-time 30 https://console.neon.tech/api/v2/projects/neon-project-1/connection_uri?database_name=harness&role_name=harness&pooled=true',
+      'npm run db:release',
+      'gh secret set MIGRATION_DATABASE_URL',
+      'npx --yes vercel@69.8.0 deploy --prod',
+    ].map(position)
+    expect(order).not.toContain(-1)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // Through stdin and the environment of that command only.
+    expect(calls()).toContain('neon-auth:header = "Authorization: Bearer clave-neon"')
+    expect(calls()).toContain(`release:${OWNER_URL}`)
+    expect(calls()).toContain(`gh-stdin:${OWNER_URL}`)
+    const rest = calls().filter((line) => !/^(release|gh-stdin|neon-auth|add-generic-password)/.test(line))
+    expect(rest.filter((line) => /npg_invented|clave-neon|token-vercel/.test(line))).toEqual([])
+    expect(result.stdout + result.stderr).not.toContain('npg_invented')
+  })
+
+  it('does not give the owner connection to other programs, even if the shell has one', () => {
+    expect(run('n', { MIGRATION_DATABASE_URL: 'heredada' }).status).toBe(0)
+    expect(calls()).toContain(`release:${OWNER_URL}`)
+  })
+
+  it('publishes without the secret when it is declined, and says what is left', () => {
+    const result = run('n', {}, false, 'n')
+    expect(result.status).toBe(0)
+    expect(position('gh secret')).toBe(-1)
+    expect(published()).toBe(true)
+    expect(result.stdout).toContain('el secreto MIGRATION_DATABASE_URL')
+  })
+
+  it('stops before Terraform when gh has no session and the user does not go on', () => {
+    fake('gh', 'exit 1')
+    const result = run('n')
+    expect(result.status).toBe(1)
+    expect(result.stdout).toContain('gh auth login')
+    expect(calls().filter((line) => line.startsWith('terraform '))).toEqual([])
+  })
+
+  it.each([
+    ['Neon gives no connection', () => (answers.connection = '{}')],
+    ['the state has no database', () => writeState(project('team_1'))],
+    ['the release fails', () => fake('npm', '[[ "$*" != "run db:release" ]]')],
+    ['the secret cannot be stored', () => fake('gh', '[[ "$1" != secret ]]')],
+  ])('publishes nothing when %s', (_, breakIt) => {
+    breakIt()
+    // `run` writes its own fake programs: keep the ones broken here.
+    const result = run('n', {}, false, 's')
+    expect(result.status).toBe(1)
+    expect(published()).toBe(false)
+    expect(result.stdout).toContain('No he publicado nada')
   })
 
   it('saves the keys in the keychain, out of the arguments, once Terraform has used them', () => {

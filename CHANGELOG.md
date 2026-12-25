@@ -2,6 +2,19 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.18.0 - 2026-12-25
+
+### Novedades
+
+- La API desplegada se conecta a la base de datos como `harness_app`, un rol que no puede crear, cambiar ni borrar tablas, ni borrar filas.
+- `npm run db:release` aplica las migraciones con la conexión de propietario y prepara ese rol. El asistente y el CI lo ejecutan antes de publicar; si falla, no se publica.
+- Con las migraciones al día, el arranque solo lee. Con una pendiente que su rol no puede aplicar, la API no arranca y dice qué ejecutar. Docker y otros servidores con la URL de propietario no cambian.
+
+### Qué tienes que hacer
+
+- Si tienes copia en la nube, ejecuta `./scripts/deploy-wizard.sh` desde esta versión y guarda el secreto `MIGRATION_DATABASE_URL` cuando lo pregunte. Sin él, el CI falla y no publica.
+- Fusiona justo después: tras el asistente, una versión anterior publicada de nuevo no arranca, porque recibe el rol sin permisos sobre las tablas.
+
 ## 0.17.0 - 2026-12-25
 
 ### Novedades

@@ -93,6 +93,7 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 | `npm run build` | Solo construye la web en `apps/web/dist` |
 | `npm run dev:web` | Web con recarga al editar; necesita `npm start` en otra terminal para la API |
 | `npm run collect` | Recoge una vez. Con `-- --verbose` lista archivo y número de las líneas ilegibles |
+| `npm run db:release` | Con la conexión de propietario en `MIGRATION_DATABASE_URL`, aplica las migraciones y prepara el rol de base de datos de la API; antes de publicar |
 | `npm run deploy` | Publica en Vercel la carpeta actual; ver «Publicar desde la consola» en `docs/puesta-en-marcha.md` |
 | `npm run sync` | Recoge y envía a la copia en la nube lo que haya cambiado. Con `-- --all`, lo reenvía todo |
 | `npm run service:install` | En macOS, envía cada 15 minutos con `launchd`; `service:uninstall` lo quita |
@@ -106,6 +107,8 @@ npm start       # construye la web, recoge los datos y abre http://127.0.0.1:431
 La misma aplicación puede servirse con una base Postgres y recibir los datos de tu equipo. Con `HARNESS_DASHBOARD_DATABASE_URL` definida, `npm start` arranca en modo nube; sin ella, el panel local de siempre, que no usa la red. Una `DATABASE_URL` de tu terminal no cuenta.
 
 Para leer las cifras hay que entrar con Google, y solo entra un correo. Para desplegar la tuya en Vercel y Neon con Terraform, sigue [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md); la imagen de Docker sirve para cualquier otro sitio.
+
+En Vercel y Neon la API se conecta como `harness_app`, un rol de base de datos que lee, inserta y actualiza filas, pero no puede cambiar las tablas. Las migraciones se aplican con la conexión de propietario (`npm run db:release`), desde el asistente y desde el CI antes de publicar; ver «Roles de la base de datos» en la guía.
 
 El cortafuegos de Vercel limita cada IP a 100 peticiones por minuto a `/api` y responde 429 a las que sobran; la web estática no cuenta. La regla es de [Terraform](infra/modules/app/main.tf): se aplica ejecutando el asistente de despliegue, no desde el CI.
 
@@ -122,7 +125,7 @@ docker run -p 4319:4319 --env-file <archivo-fuera-del-repositorio> harness-dashb
 
 | Variable | Uso |
 | --- | --- |
-| `HARNESS_DASHBOARD_DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) |
+| `HARNESS_DASHBOARD_DATABASE_URL` | Conexión a Postgres. Las tablas se crean y actualizan al arrancar (`apps/api/migrations/`) si su rol puede; si no, ejecuta antes `npm run db:release` |
 | `HARNESS_DASHBOARD_INGEST_TOKEN` | Token del envío, de 32 caracteres o más (`openssl rand -hex 32`) |
 | `GOOGLE_CLIENT_ID` | Cliente OAuth web de Google |
 | `ALLOWED_EMAIL` | La única cuenta de Google que puede entrar |

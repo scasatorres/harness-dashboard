@@ -93,6 +93,7 @@ npm start       # builds the web app, collects the data and opens http://127.0.0
 | `npm run build` | Only builds the web app into `apps/web/dist` |
 | `npm run dev:web` | Web app with hot reload; needs `npm start` in another terminal for the API |
 | `npm run collect` | Collects once. With `-- --verbose`, lists file and number of the unreadable lines |
+| `npm run db:release` | With the owner connection in `MIGRATION_DATABASE_URL`, applies the migrations and prepares the database role of the API; before publishing |
 | `npm run deploy` | Publishes the current folder to Vercel; see «Publicar desde la consola» in `docs/puesta-en-marcha.md` |
 | `npm run sync` | Collects and sends the cloud copy what has changed. With `-- --all`, sends everything again |
 | `npm run service:install` | On macOS, sends every 15 minutes with `launchd`; `service:uninstall` removes it |
@@ -106,6 +107,8 @@ npm start       # builds the web app, collects the data and opens http://127.0.0
 The same application can be served with a Postgres database and receive the data from your machine. With `HARNESS_DASHBOARD_DATABASE_URL` set, `npm start` runs in cloud mode; without it, the local panel, which uses no network. A `DATABASE_URL` in your terminal does not count.
 
 Reading the figures requires signing in with Google, and only one address gets in. To deploy your own on Vercel and Neon with Terraform, follow [`docs/puesta-en-marcha.md`](docs/puesta-en-marcha.md) (written in Spanish); the Docker image works anywhere else.
+
+On Vercel and Neon the API connects as `harness_app`, a database role that reads, inserts and updates rows but cannot change tables. Migrations run with the owner connection (`npm run db:release`), by the wizard and by CI before publishing; see «Roles de la base de datos» in the guide.
 
 The Vercel firewall limits each IP to 100 requests per minute to `/api` and answers 429 to the rest; the static web does not count. The rule lives in [Terraform](infra/modules/app/main.tf): it is applied by running the deploy wizard, not by CI.
 
@@ -122,7 +125,7 @@ docker run -p 4319:4319 --env-file <file-outside-the-repository> harness-dashboa
 
 | Variable | Use |
 | --- | --- |
-| `HARNESS_DASHBOARD_DATABASE_URL` | Postgres connection. Tables are created and updated on start (`apps/api/migrations/`) |
+| `HARNESS_DASHBOARD_DATABASE_URL` | Postgres connection. Tables are created and updated on start (`apps/api/migrations/`) when its role can; otherwise run `npm run db:release` first |
 | `HARNESS_DASHBOARD_INGEST_TOKEN` | Upload token, 32 characters or more (`openssl rand -hex 32`) |
 | `GOOGLE_CLIENT_ID` | Google OAuth web client |
 | `ALLOWED_EMAIL` | The only Google account that can sign in |

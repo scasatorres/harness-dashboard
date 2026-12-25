@@ -55,9 +55,18 @@ ephemeral "neon_connection_uri" "this" {
   role        = neon_project.this.database_user
 }
 
+# The API connects as harness_app, a role without DDL that `npm run db:release`
+# creates. Its password comes from the owner's, so there is no other secret to keep;
+# apps/api/src/data/app-role.ts derives the same one.
+locals {
+  owner_uri    = ephemeral.neon_connection_uri.this.uri_pooler
+  app_password = "Hd_${sha256("harness_app:${regex("^[^:]+://[^:@/]+:([^@/]+)@", local.owner_uri)[0]}")}"
+  app_uri      = replace(local.owner_uri, "/\\/\\/[^@\\/]+@/", "//harness_app:${local.app_password}@")
+}
+
 output "database_url" {
-  description = "Pooled connection, as serverless functions need."
-  value       = ephemeral.neon_connection_uri.this.uri_pooler
+  description = "Pooled connection, as serverless functions need, of the role of the API."
+  value       = local.app_uri
   sensitive   = true
   ephemeral   = true
 }

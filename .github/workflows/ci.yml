@@ -109,7 +109,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      # Pinned by commit: this job holds a token.
+      # Pinned by commit: this job holds secrets.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -128,10 +128,25 @@ jobs:
           else
             echo "::notice::main has moved on: the run of $tip publishes."
           fi
-      # Installed before any step holds the token.
+      # Installed before any step holds a secret.
+      - name: Install the dependencies
+        if: steps.tip.outputs.current == 'true'
+        run: npm ci
       - name: Install the Vercel CLI
         if: steps.tip.outputs.current == 'true'
         run: npm install --global vercel@69.8.0
+      # Before publishing: the API cannot change the database, and does not start with a
+      # migration pending. If this fails, nothing is published.
+      - name: Migrate the database and prepare the role of the API
+        if: steps.tip.outputs.current == 'true'
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+        run: |
+          if [ -z "$MIGRATION_DATABASE_URL" ]; then
+            echo "::error::Missing the MIGRATION_DATABASE_URL secret of the repository."
+            exit 1
+          fi
+          npm run db:release
       - name: Deploy to Vercel
         if: steps.tip.outputs.current == 'true'
         env:
