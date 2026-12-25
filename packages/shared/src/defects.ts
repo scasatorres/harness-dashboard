@@ -8,6 +8,7 @@ import type {
   DefectRow,
   DefectsResponse,
   DefectStatus,
+  DefectTally,
   Filters,
   PullRequest,
   UsageSummary,
@@ -89,6 +90,25 @@ export function unloggedPrs(log: DefectLog, sessions: UsageSummary[], project: s
   return [...found.values()].sort((a, b) => b.at - a.at || b.pr.number - a.pr.number).map((f) => f.pr)
 }
 
+/** A row where neither coder nor qa worked is not counted. */
+function tally(rows: DefectRow[]): DefectTally {
+  const worked = rows.filter((r) => r.coder || r.qa)
+  const serious = (agent: DefectAgent) => {
+    const counts = worked.flatMap((r) => r[agent] ?? [])
+    return counts.length === 0 ? null : counts.reduce((sum, c) => sum + seriousDefects(c), 0)
+  }
+  const clean = worked.filter((r) => [r.coder, r.qa].every((c) => !c || seriousDefects(c) === 0))
+  return { prs: worked.length, clean: clean.length, coder: serious('coder'), qa: serious('qa') }
+}
+
+function tallyByProject(rows: DefectRow[]): DefectsResponse['projects'] {
+  const serious = (t: DefectTally) => (t.coder ?? 0) + (t.qa ?? 0)
+  return [...new Set(rows.map((r) => r.project))]
+    .map((project) => ({ project, ...tally(rows.filter((r) => r.project === project)) }))
+    .filter((t) => t.prs > 0)
+    .sort((a, b) => serious(b) - serious(a) || a.project.localeCompare(b.project))
+}
+
 /**
  * The project filter applies to everything; the period only to what is shown.
  * "Include tests" has no effect: the log has no test sessions.
@@ -116,6 +136,7 @@ export function buildDefects(
     }
   }
   const agents = { coder: of('coder'), qa: of('qa') }
+  const rows = history.filter((r) => r.date >= from)
   return {
     filters,
     threshold,
@@ -123,7 +144,9 @@ export function buildDefects(
     skippedRows: log.skippedRows,
     scaleMax: top + (top % 2),
     agents,
-    rows: history.filter((r) => r.date >= from),
+    rows,
+    total: tally(rows),
+    projects: tallyByProject(rows),
     unlogged: unloggedPrs(log, sessions, filters.project, now),
   }
 }

@@ -87,7 +87,7 @@ const status = (group: Locator) => group.getByRole('heading', { level: 3 })
 
 let origin = ''
 async function open(page: Page, project = '', period = 'todo') {
-  await page.goto(`${origin}/agentes?periodo=${period}${project && `&proyecto=${project}`}`)
+  await page.goto(`${origin}/calidad?periodo=${period}${project && `&proyecto=${project}`}`)
   await expect(section(page)).toBeVisible()
   if (project) await expect(page.getByLabel('Proyecto').locator('option:checked')).toHaveText(project)
 }
@@ -107,7 +107,7 @@ async function averages(group: Locator, name: string) {
 async function shots(page: Page, name: string) {
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.screenshot({ path: `e2e/.screens/agentes-${name}-${width}.png`, fullPage: true })
+    await page.screenshot({ path: `e2e/.screens/calidad-graficos-${name}-${width}.png`, fullPage: true })
   }
 }
 
@@ -181,7 +181,7 @@ test.describe('defects with a log', () => {
     await expect(coder).toContainText('1 defecto grave')
     await expect(coder).toContainText('0 bloqueantes, 1 importante, 7 menores')
     await section(page).getByText('Ver como tabla').click()
-    const table = section(page).getByRole('table')
+    const table = section(page).locator('.astable table')
     await expect(table.getByRole('row')).toHaveCount(13)
     // Newest first.
     await expect(table.getByRole('row').nth(1)).toContainText('conocido #12')
@@ -209,6 +209,11 @@ test.describe('defects with a log', () => {
       const coder = agent(page, 'coder')
       await expect(status(coder)).toHaveText(new RegExp(`^coder\\s*${word}$`))
       await expect(coder).toContainText(`${last} graves por PR en los últimos 10, ${before} en los 10 anteriores`)
+      // The status at the top of the screen says the same.
+      const top = page.getByRole('region', { name: 'Estado de coder y qa' })
+      await expect(top.getByRole('heading', { name: 'coder', exact: true }).locator('..')).toContainText(word)
+      await expect(top.getByRole('heading', { name: 'coder', exact: true }).locator('..')).toContainText(last)
+      await expect(top.getByRole('heading', { name: 'coder', exact: true }).locator('..')).toContainText(before)
       if (project === 'empeora') await shots(page, 'empeora')
     })
 
@@ -307,7 +312,7 @@ test.describe('defects with a log', () => {
     await expect(section(page)).toContainText('2 filas del registro no se pueden leer')
     await expect(points(agent(page, 'coder'), 'coder')).toHaveCount(5)
     for (let n = 1; n <= 5; n++) await expect(agent(page, 'coder').getByRole('button', { name: new RegExp(`variantes #${n}:`) })).toHaveCount(1)
-    await expect(page.getByRole('heading', { name: 'Detalle de tokens' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Gasto de calidad' })).toBeVisible()
     await shots(page, 'ilegibles')
   })
 
@@ -340,7 +345,7 @@ test.describe('defects with a log', () => {
     await expect(coder.getByRole('link', { name: 'conocido #12' })).toBeVisible()
 
     await section(page).getByText('Ver como tabla').press('Enter')
-    await expect(section(page).getByRole('table')).toBeVisible()
+    await expect(section(page).locator('.astable table')).toBeVisible()
   })
 
   test('8: no horizontal scroll at 375 px, with long names and the table open', async ({ page }) => {
@@ -364,7 +369,7 @@ test.describe('defects with a log', () => {
     })
     await open(page)
     await expect(section(page)).toContainText('Cargando los defectos')
-    await expect(page.getByRole('heading', { name: 'Detalle de tokens' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Gasto de calidad' })).toBeVisible()
     await shots(page, 'cargando')
     release()
     await expect(section(page)).toContainText('No se han podido leer los defectos')
@@ -378,11 +383,10 @@ test.describe('defects with a log', () => {
 
 test.describe('defects without a log', () => {
   const noLog = async (page: Page) => {
-    await page.goto('/agentes')
+    await page.goto('/calidad')
     await expect(section(page)).toContainText('Todavía no hay registro de defectos')
     await expect(section(page).getByRole('group')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Detalle de tokens' })).toBeVisible()
-    await expect(page.getByRole('row').filter({ hasText: 'Sesión principal' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Gasto de calidad' })).toBeVisible()
   }
 
   test('6: without the note the section says there is no log yet', async ({ page }) => {
@@ -394,10 +398,10 @@ test.describe('defects without a log', () => {
     test(`6: with ${name} the section says there is no log yet`, async ({ page }, info) => {
       const server = await startServer(4470 + info.parallelIndex, { seed: (home) => seed(home, note) })
       try {
-        await page.goto(`${server.url}/agentes`)
+        await page.goto(`${server.url}/calidad`)
         await expect(section(page)).toContainText('Todavía no hay registro de defectos')
         await expect(section(page)).not.toContainText('no se pueden leer')
-        await expect(page.getByRole('heading', { name: 'Detalle de tokens' })).toBeVisible()
+        await expect(page.getByRole('heading', { name: 'Gasto de calidad' })).toBeVisible()
       } finally {
         await server.stop()
       }

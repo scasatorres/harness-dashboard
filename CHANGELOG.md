@@ -2,6 +2,18 @@
 
 Qué trae cada versión de harness-dashboard y qué tienes que hacer. La primera de la lista es la actual.
 
+## 0.14.0 - 2026-12-25
+
+### Novedades
+
+- Pantalla nueva, «Calidad», entre Skills y Sesiones: estado de `coder` y `qa`, «Pendiente de ti» con los pull requests sin anotar, porcentaje de pull requests limpios, defectos graves por proyecto y gasto de construir (`coder`) frente a comprobar (`qa` y `pr-reviewer`).
+- «Defectos por pull request» pasa de Agentes a Calidad.
+- «Incluir pruebas» solo cambia el gasto de esta pantalla. El gasto no incluye `designer`, la sesión principal ni Codex.
+
+### Qué tienes que hacer
+
+- Si tienes copia en la nube, despliega la web.
+
 ## 0.13.0 - 2026-12-25
 
 ### Novedades

@@ -82,7 +82,7 @@ describe('the panel and its address', () => {
     expect(filters).toEqual({ period: '30d', project: 'demo', includeTests: true })
     expect(address()).toBe(`/skills${FULL}`)
     const links = app.findAll('header a').map((a) => a.attributes('href'))
-    expect(links).toEqual(['/', '/', '/agentes', '/skills', '/sesiones'].map((path) => path + FULL))
+    expect(links).toEqual(['/', '/', '/agentes', '/skills', '/calidad', '/sesiones'].map((path) => path + FULL))
     app.unmount()
   })
 

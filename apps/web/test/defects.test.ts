@@ -3,10 +3,10 @@ import { buildDefects, type DefectRow, type Period, type UsageSummary } from '@h
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
-import DefectsSection from '../src/components/DefectsSection.vue'
 import { DEFAULT_FILTERS, filters } from '../src/composables/filters'
 import { META } from '../src/composables/meta'
 import { session } from '../src/composables/session'
+import QualityView from '../src/views/QualityView.vue'
 
 // Everything here is invented.
 const row = (n: number, coder: number): DefectRow => ({
@@ -51,12 +51,14 @@ async function show(
   { skippedRows = 0, fail = (): boolean => false, period = 'all' as Period, sessions = [] as UsageSummary[] } = {},
 ) {
   Object.assign(filters, DEFAULT_FILTERS, { period })
-  vi.stubGlobal('fetch', async () =>
-    fail()
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.startsWith('/api/agents')
+      ? Response.json({ filters: { ...filters }, agents: [], unpricedModels: [], skipped: { lines: 0, sessions: 0 } })
+      : fail()
       ? new Response('', { status: 500 })
       : Response.json(buildDefects({ rows, skippedRows }, sessions, { ...filters }, 0.5)),
   )
-  const wrapper = mount(DefectsSection, {
+  const wrapper = mount(QualityView, {
     attachTo: document.body,
     global: { provide: { [META as symbol]: { data: shallowRef({ vaultAvailable: true }) } } },
   })
@@ -72,16 +74,17 @@ afterEach(() => {
   session.clientId = ''
 })
 
-describe('defects section', () => {
+describe('defects on the quality screen', () => {
   it('says there is no log yet', async () => {
     const wrapper = await show([])
     expect(wrapper.text()).toContain('Todavía no hay registro de defectos')
-    expect(wrapper.find('.agent').exists()).toBe(false)
+    expect(wrapper.find('.defects .agent').exists()).toBe(false)
   })
 
   it('shows the first three unlogged pull requests and folds the rest', async () => {
-    const notice = (await show([row(1, 1)], { sessions: [coderSession(5)] })).get('.unlogged')
-    expect(notice.text()).toContain('5 pull requests sin anotar.')
+    const wrapper = await show([row(1, 1)], { sessions: [coderSession(5)] })
+    const notice = wrapper.get('.unlogged')
+    expect(wrapper.get('.pend > summary').text()).toBe('Pull requests sin anotar5')
     expect(notice.text()).toContain('No cuentan en los gráficos ni en las medias.')
     expect(notice.findAll(':scope > ul a').map((a) => a.text())).toEqual(['demo-repo #105', 'demo-repo #104', 'demo-repo #103'])
     expect(notice.get('summary').text()).toBe('Ver los otros 2')
@@ -93,7 +96,7 @@ describe('defects section', () => {
 
   it('speaks of one unlogged pull request in the singular, without folding', async () => {
     const notice = (await show([row(1, 1)], { sessions: [coderSession(1)] })).get('.unlogged')
-    expect(notice.text()).toContain('1 pull request sin anotar. No cuenta en')
+    expect(notice.text()).toContain('No cuenta en')
     expect(notice.find('details').exists()).toBe(false)
   })
 
@@ -118,7 +121,7 @@ describe('defects section', () => {
     const wrapper = await show([row(1, 0), row(2, 1)])
     expect(wrapper.get('.axis').text()).toContain('1 ene 2020')
     expect(wrapper.get('.point .body').text()).toContain('jue, 2 ene 2020')
-    expect(wrapper.get('table').text()).toContain('jue, 2 ene 2020')
+    expect(wrapper.get('.astable table').text()).toContain('jue, 2 ene 2020')
   })
 
   it('can walk past a pull request logged twice', async () => {
@@ -139,8 +142,8 @@ describe('defects section', () => {
 
   it('fails on its own, with a retry', async () => {
     const wrapper = await show([], { fail: () => true })
-    expect(wrapper.get('[role=alert]').text()).toContain('No se han podido leer los defectos')
-    expect(wrapper.get('[role=alert] button').text()).toBe('Reintentar')
+    expect(wrapper.get('.defects [role=alert]').text()).toContain('No se han podido leer los defectos')
+    expect(wrapper.get('.defects [role=alert] button').text()).toBe('Reintentar')
   })
 
   it('shows the point, its minor defects and the table', async () => {
@@ -154,8 +157,8 @@ describe('defects section', () => {
     expect(coder.findAll('path.rebuilt')).toHaveLength(1)
     expect(coder.findAll('circle.pt')).toHaveLength(1)
     expect(wrapper.findAll('.agent')[1]!.text()).toContain('qa no ha trabajado en ningún pull request anotado.')
-    expect(wrapper.get('table').text()).toContain('0 bloqueantes, 3 importantes, 2 menores')
-    expect(wrapper.get('table').text()).toContain('no trabajó')
+    expect(wrapper.get('.astable table').text()).toContain('0 bloqueantes, 3 importantes, 2 menores')
+    expect(wrapper.get('.astable table').text()).toContain('no trabajó')
   })
 
   it('moves between pull requests with the keyboard and the arrow buttons', async () => {
@@ -191,7 +194,7 @@ describe('defects section', () => {
   it('keeps the focus on the retry while it fails and moves it into the section when it works', async () => {
     let fail = true
     const wrapper = await show([row(1, 1)], { fail: () => fail })
-    const retry = wrapper.get<HTMLButtonElement>('[role=alert] button')
+    const retry = wrapper.get<HTMLButtonElement>('.defects [role=alert] button')
     retry.element.focus()
     await retry.trigger('click')
     await flushPromises()
@@ -200,8 +203,8 @@ describe('defects section', () => {
     fail = false
     await retry.trigger('click')
     await flushPromises()
-    expect(wrapper.find('[role=alert]').exists()).toBe(false)
-    expect(document.activeElement).toBe(wrapper.element)
+    expect(wrapper.find('.defects [role=alert]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('.defects').element)
   })
 
   it('does not take the focus from outside the section', async () => {
@@ -210,7 +213,7 @@ describe('defects section', () => {
     const outside = document.body.appendChild(document.createElement('input'))
     outside.focus()
     fail = false
-    await wrapper.get('[role=alert] button').trigger('click')
+    await wrapper.get('.defects [role=alert] button').trigger('click')
     await flushPromises()
     expect(document.activeElement).toBe(outside)
     outside.remove()

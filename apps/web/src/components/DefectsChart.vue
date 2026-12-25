@@ -2,9 +2,10 @@
 import { seriousDefects, type AgentDefects, type DefectAgent, type Period } from '@harness-dashboard/shared'
 import { computed, nextTick, ref } from 'vue'
 import { PERIOD_LABEL, filters } from '../composables/filters'
-import { STATUS, breakdown, formatAverage, pointDescription, prLabel, seriousPhrase } from '../lib/defects'
+import { breakdown, formatAverage, pointDescription, prLabel, seriousPhrase } from '../lib/defects'
 import { formatDate, formatWeekdayDate, plural } from '../lib/format'
 import AppIcon from './AppIcon.vue'
+import StatusTag from './StatusTag.vue'
 
 const WHAT: Record<DefectAgent, string> = {
   coder: 'Defectos en el código que escribió.',
@@ -80,11 +81,9 @@ const loneAverage = computed(() => (averages.value.length === 1 ? averages.value
 
 <template>
   <div ref="group" class="agent" role="group" :aria-labelledby="`defects-${agent}`" tabindex="-1">
-    <h3 :id="`defects-${agent}`">
+    <h3 :id="`defects-${agent}`" tabindex="-1">
       {{ agent }}
-      <span class="status" :class="{ few: status.kind === 'few' }">
-        <AppIcon :name="STATUS[status.kind].icon" />{{ STATUS[status.kind].word }}
-      </span>
+      <StatusTag :kind="status.kind" />
     </h3>
     <p v-if="status.kind === 'few'" class="averages">
       Hay {{ plural(status.count, 'pull request', 'pull requests') }} y hacen falta {{ status.needed }} para comparar.

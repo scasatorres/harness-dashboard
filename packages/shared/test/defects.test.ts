@@ -172,3 +172,41 @@ describe('unlogged pull requests', () => {
     expect(unlogged([session('a', [pr(7)])], [])).toEqual([])
   })
 })
+
+describe('clean pull requests and projects', () => {
+  const rows = [
+    row(1, 0, 0, 'huerto'),
+    row(2, 2, null, 'huerto'),
+    row(3, null, 1, 'huerto'),
+    row(4, null, null, 'huerto'),
+    { ...row(5, 0, null, 'huerto'), coder: { blocking: 0, important: 0, minor: 4 } },
+    row(6, 4, 0, 'recetario'),
+    row(19, null, 0, 'recetario'),
+    row(19, null, null, 'vacio'),
+  ]
+
+  it('leaves out the rows where neither worked, and calls clean those without serious defects', () => {
+    expect(build(rows).total).toEqual({ prs: 6, clean: 3, coder: 6, qa: 1 })
+  })
+
+  it('gives each project, the one with most serious defects first', () => {
+    expect(build(rows).projects).toEqual([
+      { project: 'recetario', prs: 2, clean: 1, coder: 4, qa: 0 },
+      { project: 'huerto', prs: 4, clean: 2, coder: 2, qa: 1 },
+    ])
+  })
+
+  it('has no figure, rather than 0, for an agent that worked on none', () => {
+    expect(build([row(1, null, 0)]).total).toEqual({ prs: 1, clean: 1, coder: null, qa: 0 })
+  })
+
+  it('follows the period and the project', () => {
+    expect(build(rows, { period: '7d' }).total).toEqual({ prs: 1, clean: 1, coder: null, qa: 0 })
+    expect(build(rows, { project: 'huerto' }).projects.map((p) => p.project)).toEqual(['huerto'])
+    expect(build(rows, { period: '7d', project: 'huerto' })).toMatchObject({ total: { prs: 0, clean: 0 }, projects: [] })
+  })
+
+  it('counts a pull request logged twice twice', () => {
+    expect(build([row(1, 1), row(1, 1)]).total).toEqual({ prs: 2, clean: 0, coder: 2, qa: null })
+  })
+})

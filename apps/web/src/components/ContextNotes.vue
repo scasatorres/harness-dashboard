@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ResponseContext } from '@harness-dashboard/shared'
-import { isCloud } from '../composables/session'
 import { formatPercent, formatUsd, plural } from '../lib/format'
+import SkippedNote from './SkippedNote.vue'
 
 defineProps<{ context: ResponseContext }>()
 </script>
@@ -19,13 +19,5 @@ defineProps<{ context: ResponseContext }>()
       {{ formatPercent(context.tests.sharePercentage) }} del total con ellas.
     </template>
   </p>
-  <div v-if="context.skipped.lines > 0" class="notice" role="status">
-    <strong>
-      {{ context.skipped.lines === 1 ? 'Se ha omitido' : 'Se han omitido' }}
-      {{ plural(context.skipped.lines, 'línea ilegible', 'líneas ilegibles') }} en
-      {{ plural(context.skipped.sessions, 'sesión', 'sesiones') }}.
-    </strong>
-    Las cifras pueden quedarse cortas. Para ver cuáles, ejecuta <code>npm run collect -- --verbose</code
-    ><template v-if="isCloud"> en tu Mac</template>.
-  </div>
+  <SkippedNote :skipped="context.skipped" />
 </template>

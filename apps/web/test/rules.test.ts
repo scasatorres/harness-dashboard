@@ -12,6 +12,7 @@ const agent = (over: Partial<AgentRow>): AgentRow => ({
   isMain: false,
   launches: 1,
   models: [],
+  unpricedModels: [],
   sharePercentage: 50,
   tokens: { input: 0, cacheWrite5m: 0, cacheWrite1h: 0, cacheRead: 0, output: 0 },
   totalTokens: 0,

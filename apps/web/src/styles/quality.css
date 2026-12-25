@@ -1,0 +1,59 @@
+/* Screen «Calidad», from its mockup. */
+@layer components {
+  .intro { margin: -.75rem 0 0; color: var(--muted); }
+  .intro + .filters { margin-top: 1.25rem; }
+  .intro ~ .hidden-note { margin: .5rem 0 0; }
+  .toc { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .25rem; }
+  .toc a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  #defects-title, #cost-title, .agent h3 { scroll-margin-top: 1rem; }
+
+  /* Status and pending: side by side on wide screens. */
+  .attention { display: grid; gap: 0 3rem; margin: 1rem 0 0; }
+  .attention section { margin: 0; min-width: 0; }
+  .states { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .states > div { padding: .875rem .75rem .5rem 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .states > div + div { border-left: 1px solid var(--line); padding-left: .875rem; }
+  .states h3 { font-size: 1.5rem; }
+  .states p { margin: .35rem 0 0; }
+  .states .nums { font-size: .875rem; }
+  .states .go { display: inline-flex; align-items: center; min-height: 44px; margin-top: auto; font-size: .875rem; }
+  .attention .pending { margin-top: 2rem; }
+  .pending .sh { margin-bottom: .25rem; }
+
+  .pend { border-bottom: 1px solid var(--line); }
+  .pend > summary { display: flex; align-items: center; gap: .75rem; min-height: 52px; cursor: pointer; list-style: none; font-weight: 600; }
+  .pend > summary::-webkit-details-marker { display: none; }
+  .pend .num { margin-left: auto; font: 500 1.5rem var(--serif); }
+  .pend > summary svg { transition: rotate .15s ease-out; }
+  .pend[open] > summary svg { rotate: 180deg; }
+  .pend .unlogged { padding-bottom: .5rem; }
+
+  /* Per project. */
+  .bproj { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 2rem; }
+  .bproj h3 { margin-bottom: 1rem; }
+  .clean { margin: 0; }
+  .clean strong { font: 500 2rem var(--serif); margin-right: .25rem; }
+  .projects th { overflow-wrap: anywhere; }
+  table.projects td::before { flex: none; }
+
+  /* Spend. */
+  .spend .total { margin: 0 0 .75rem; }
+  .spend .notice p { margin: .25rem 0; }
+  .split { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; margin: .75rem 0; max-width: 44rem; }
+  .split i { display: block; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; max-width: 44rem; border-bottom: 1px solid var(--line); }
+  .sides > div { min-width: 0; padding: .5rem .75rem .75rem 0; }
+  .sides > div + div { border-left: 1px solid var(--line); padding-left: .875rem; }
+  .sides h3 { display: flex; align-items: center; gap: .5rem; }
+  .key-sq { width: .8rem; height: .8rem; display: inline-block; }
+  .side-v { font: 500 1.5rem var(--serif); margin: .25rem 0; }
+  .side-v span { font: .875rem var(--sans); white-space: nowrap; }
+  .sides dl { margin: 0; font-size: .875rem; }
+  .sides dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 .75rem; }
+  .sides dd { margin: 0; }
+
+  @media (min-width: 1000px) {
+    .attention { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; }
+    .attention .pending { margin-top: 0; }
+  }
+}
